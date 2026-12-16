@@ -22,6 +22,8 @@ export async function api<T = unknown>(url: string, opts: RequestInit & { json?:
   });
   if (res.status === 401 && typeof window !== "undefined" && !url.includes("/api/auth/login")) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
+    // Hết phiên: tải lại hẳn trang đăng nhập (đây là hàm thường, không dùng được router)
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = `/login?next=${next}`;
     throw new ApiError(401, "Phiên đăng nhập đã hết hạn");
   }
@@ -56,6 +58,8 @@ export function useFetch<T>(url: string | null) {
   }, [url]);
 
   useEffect(() => {
+    // Tải dữ liệu khi địa chỉ đổi: đây đúng là việc của useEffect (đồng bộ với máy chủ)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 

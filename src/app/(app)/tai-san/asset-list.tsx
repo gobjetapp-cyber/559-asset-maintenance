@@ -33,12 +33,14 @@ export default function AssetList() {
     sort: sp.get("sort") ?? "code",
     page: Number(sp.get("page") ?? 1),
   });
-  // Đồng bộ khi tìm nhanh ở thanh trên
-  useEffect(() => {
-    const nq = sp.get("q") ?? "";
+  // Đồng bộ khi tìm nhanh ở thanh trên (so với lần trước ngay trong lúc vẽ, không cần useEffect)
+  const nq = sp.get("q") ?? "";
+  const [lastQ, setLastQ] = useState(nq);
+  if (lastQ !== nq) {
+    setLastQ(nq);
     setQ(nq);
     setFilters((f) => (f.q === nq ? f : { ...f, q: nq, page: 1 }));
-  }, [sp]);
+  }
 
   const query = qs({ ...filters, pageSize: 20 });
   useEffect(() => {

@@ -346,7 +346,7 @@ async function main() {
   }
 
   // Xuất vật tư cho phiếu sửa / việc bảo trì: tự nhập thêm nếu thiếu (mô phỏng mua bổ sung)
-  async function useMaterial(
+  async function consumeMaterial(
     partCode: string,
     qty: number,
     when: Date,
@@ -626,7 +626,7 @@ async function main() {
     });
     const fail = pd.freq !== "DAILY" && rand() < 0.08 ? randInt(0, items.length - 1) : -1;
     let materialCost = 0;
-    for (const [c, q] of pd.materials ?? []) materialCost += await useMaterial(c, q, finish, assetId, { maintenanceTaskId: task.id, source: "PREVENTIVE" });
+    for (const [c, q] of pd.materials ?? []) materialCost += await consumeMaterial(c, q, finish, assetId, { maintenanceTaskId: task.id, source: "PREVENTIVE" });
     const laborCost = round1000((minutes / 60) * LABOR_RATE);
     const outsource = pd.freq === "YEARLY" ? 8500000 : 0;
     await prisma.maintenanceRecord.create({
@@ -726,7 +726,7 @@ async function main() {
         },
       });
       let materialCost = 0;
-      for (const [pc, q] of f.parts) materialCost += await useMaterial(pc, q, new Date(started.getTime() + 30 * 60000), a.id, { repairRequestId: req.id, source: "CORRECTIVE" });
+      for (const [pc, q] of f.parts) materialCost += await consumeMaterial(pc, q, new Date(started.getTime() + 30 * 60000), a.id, { repairRequestId: req.id, source: "CORRECTIVE" });
       const laborCost = round1000((repairMin / 60) * LABOR_RATE);
       await prisma.repairRecord.create({
         data: {
@@ -795,7 +795,7 @@ async function main() {
         status: "WAITING_ACCEPTANCE", receiverId: user.baotri2, technicianId: user.baotri2, receivedAt: at(addDays(TODAY, -1), 14, 30), createdAt: detected,
       },
     });
-    const mat = await useMaterial("VT-CB-NHIET", 1, at(addDays(TODAY, -1), 15, 30), asset["MS-03"].id, { repairRequestId: req.id, source: "CORRECTIVE" });
+    const mat = await consumeMaterial("VT-CB-NHIET", 1, at(addDays(TODAY, -1), 15, 30), asset["MS-03"].id, { repairRequestId: req.id, source: "CORRECTIVE" });
     await prisma.repairRecord.create({
       data: {
         repairRequestId: req.id, causeCategory: "ELECTRICAL", cause: "Cảm biến nhiệt độ hỏng, báo sai nhiệt", solution: "Thay cảm biến nhiệt PT100, chạy thử 1 mẻ",

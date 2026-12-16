@@ -38,7 +38,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  useEffect(() => setOpen(false), [pathname]);
+  // Đổi trang thì đóng menu (so với trang trước ngay trong lúc vẽ)
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
   useEffect(() => {
     if (data?.user.mustChangePassword && pathname !== "/doi-mat-khau") router.replace(`/doi-mat-khau?next=${encodeURIComponent(pathname)}`);
   }, [data, pathname, router]);
@@ -54,7 +59,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.href = "/login";
+    // Tải lại hẳn trang để xoá dữ liệu cũ trong bộ nhớ
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
   }
 
   const sidebar = (
