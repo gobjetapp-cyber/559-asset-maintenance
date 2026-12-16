@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Boxes, CalendarClock, ClipboardCheck, CalendarDays, Wrench, Package, Wallet, BarChart3,
-  FolderTree, Users, ScrollText, Settings, Menu, X, LogOut, Bell, QrCode, AlertTriangle, Search, KeyRound,
+  FolderTree, Users, ScrollText, Settings, Menu, X, LogOut, Bell, QrCode, AlertTriangle, Search, KeyRound, Armchair,
 } from "lucide-react";
 import { api, useFetch } from "@/lib/client";
 import { AuthProvider, type Me } from "./auth-provider";
@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { href: "/bao-hong", label: "Báo hỏng", icon: AlertTriangle, perm: ["repair.create"] },
   { href: "/quet-qr", label: "Quét mã QR", icon: QrCode, perm: ["asset.view"] },
   { href: "/tai-san", label: "Tài sản – thiết bị", icon: Boxes, perm: ["asset.view"], group: "Quản lý" },
+  { href: "/cong-cu", label: "Công cụ dụng cụ", icon: Armchair, perm: ["asset.view"], group: "Quản lý" },
   { href: "/ke-hoach", label: "Kế hoạch bảo trì", icon: CalendarClock, perm: ["plan.view"], group: "Quản lý" },
   { href: "/viec-bao-tri", label: "Việc bảo trì", icon: ClipboardCheck, perm: ["task.view"], group: "Quản lý" },
   { href: "/lich", label: "Lịch bảo trì", icon: CalendarDays, perm: ["plan.view", "task.view"], group: "Quản lý" },
@@ -116,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
           <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:px-4">
             <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Mở menu">
               <Menu className="h-5 w-5" />
@@ -134,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1400px] flex-1 p-3 pb-24 sm:p-5 lg:pb-6">{children}</main>
+          <main className="mx-auto w-full max-w-[1400px] flex-1 p-3 pb-24 sm:p-5 lg:pb-6 print:max-w-none print:p-0">{children}</main>
         </div>
         {/* Thanh dưới cho điện thoại */}
         <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-200 bg-white lg:hidden" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, 1fr)` }}>

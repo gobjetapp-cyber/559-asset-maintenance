@@ -105,3 +105,10 @@ export function labelOf<T extends Record<string, { label: string } | string>>(ma
   if (!v) return key;
   return typeof v === "string" ? v : (v as { label: string }).label;
 }
+
+export const TOOL_STATUS = {
+  IN_USE: { label: "Đang dùng", color: "green" },
+  UNUSED: { label: "Không dùng", color: "slate" },
+  DAMAGED: { label: "Hư hỏng", color: "red" },
+  DISPOSED: { label: "Đã thanh lý", color: "zinc" },
+} as const;
