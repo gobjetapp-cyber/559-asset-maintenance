@@ -47,7 +47,7 @@ Nếu đêm đó máy tắt, lần bật máy kế tiếp phần mềm tự sao 
 
 Chọn **một** trong hai cách:
 
-**Cách A – Bắt đầu sạch (nên dùng).** Cài máy xưởng với lựa chọn *Bắt đầu SẠCH*, rồi nhập lại dữ liệu thật bằng các trang nhập Excel có sẵn: nhân sự (Người dùng), tài sản cố định (Tài sản – thiết bị), công cụ dụng cụ (Công cụ dụng cụ → Nhập). Cách này không mang theo máy mẫu và lịch sử giả.
+**Cách A – Bắt đầu sạch (nên dùng).** Cài máy xưởng với lựa chọn *Bắt đầu SẠCH*, rồi nhập lại dữ liệu thật bằng các trang nhập Excel có sẵn: nhân sự (Người dùng), tài sản cố định (Tài sản – thiết bị), công cụ dụng cụ (Công cụ dụng cụ → Nhập). Cách này không mang theo máy mẫu và lịch sử giả. Riêng file kiểm kê TSCĐ – CCDC có thể **kéo thả vào `NHAP-DANH-MUC.bat`**: tệp này tự sao lưu trước, cho xem trước số tài sản và công cụ sẽ thêm, bấm C mới ghi. Nhập lại lần nữa chỉ cập nhật, không tạo trùng.
 
 **Cách B – Chép nguyên dữ liệu.**
 1. Trên máy đang dùng: vào **Cài đặt – sao lưu**, đặt *Thư mục sao lưu* là thư mục Google Drive chung ở mục 3, bấm **Sao lưu ngay**.
@@ -79,6 +79,7 @@ Lưu ý: hai máy phải cùng một bản phần mềm. Nếu báo lệch phiê
 | `CHAY-PHAN-MEM.bat` | Bật lại phần mềm nếu đang tắt. |
 | `DUNG-PHAN-MEM.bat` | Tắt phần mềm (trước khi bảo dưỡng máy). |
 | `SAO-LUU-NGAY.bat` | Sao lưu ngay, không cần mở phần mềm. |
+| `NHAP-DANH-MUC.bat` | Kéo thả file Excel kiểm kê TSCĐ – CCDC vào để nhập (tự sao lưu trước). |
 
 ## 8. Khi có sự cố
 
