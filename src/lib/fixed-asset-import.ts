@@ -133,12 +133,12 @@ export function makerModel(name: string): { manufacturer: string | null; model: 
   return { manufacturer, model };
 }
 
-const clean = (v: string | undefined) => {
+export const clean = (v: string | undefined) => {
   const t = (v ?? "").replace(/\s+/g, " ").trim();
   return t || null;
 };
 
-function toDate(v: string | null): string | null {
+export function toDate(v: string | null): string | null {
   if (!v) return null;
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
@@ -147,7 +147,7 @@ function toDate(v: string | null): string | null {
   return null;
 }
 
-function toNumber(v: string | null): number | null {
+export function toNumber(v: string | null): number | null {
   if (!v) return null;
   const n = Number(v.replace(/[\s,]/g, ""));
   return Number.isFinite(n) ? n : null;

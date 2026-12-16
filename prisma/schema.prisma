@@ -710,6 +710,8 @@ model MaintenanceCost {
   @@map("maintenance_costs")
 }
 
+// Lưu ý khi tạo migration mới: chỉ mục duy nhất "budget_unique_scope" (year, month, category_id, NULLS NOT DISTINCT)
+// được viết tay trong migration khởi tạo; Prisma không hiểu được nên sẽ đề xuất xóa – phải bỏ dòng DROP INDEX đó.
 model Budget {
   id         Int            @id @default(autoincrement())
   year       Int
@@ -794,4 +796,42 @@ model CodeSequence {
   lastValue Int    @default(0) @map("last_value")
 
   @@map("code_sequences")
+}
+
+// ───────────────────────── CÔNG CỤ DỤNG CỤ ─────────────────────────
+// Danh sách riêng, không phải tài sản cố định: bàn ghế, quạt, xe đẩy, máy tính văn phòng…
+// Không có kế hoạch bảo trì; chỉ theo dõi số lượng, giá trị, nơi dùng và tình trạng.
+
+enum ToolStatus {
+  IN_USE   // Đang dùng
+  UNUSED   // Còn nhưng không dùng
+  DAMAGED  // Hư hỏng
+  DISPOSED // Đã thanh lý
+}
+
+model Tool {
+  id            Int        @id @default(autoincrement())
+  code          String     @unique @db.VarChar(30) // CC-0001
+  name          String     @db.VarChar(400)
+  section       String?    @db.VarChar(150) // khu vực trên biên bản kiểm kê: Văn phòng, Nhà ăn, Kỹ thuật › Kho…
+  groupCode     String?    @map("group_code") @db.VarChar(20) // mã nhóm trên sổ (PH, DCX1…)
+  unit          String?    @db.VarChar(30)
+  quantity      Int        @default(1)
+  damagedQty    Int        @default(0) @map("damaged_qty")
+  value         Decimal?   @db.Decimal(18, 0) // thành tiền theo sổ
+  inServiceDate DateTime?  @map("in_service_date") @db.Date
+  inServiceText String?    @map("in_service_text") @db.VarChar(50) // khi sổ ghi không rõ ngày, ví dụ "năm 2014"
+  location      String?    @db.VarChar(300)
+  usedBy        String?    @map("used_by") @db.VarChar(150) // bộ phận sử dụng
+  status        ToolStatus @default(IN_USE)
+  condition     String? // tình trạng ghi trên sổ
+  note          String?
+  needsReview   String?    @map("needs_review") // điều cần xem lại khi nhập
+  importKey     String?    @unique @map("import_key") @db.VarChar(80)
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([section])
+  @@map("tools")
 }

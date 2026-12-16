@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Boxes, CalendarClock, ClipboardCheck, CalendarDays, Wrench, Package, Wallet, BarChart3,
-  FolderTree, Users, ScrollText, Settings, Menu, X, LogOut, Bell, QrCode, AlertTriangle, Search, KeyRound,
+  FolderTree, Users, ScrollText, Settings, Menu, X, LogOut, Bell, QrCode, AlertTriangle, Search, KeyRound, Armchair,
 } from "lucide-react";
 import { api, useFetch } from "@/lib/client";
 import { AuthProvider, type Me } from "./auth-provider";
@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { href: "/bao-hong", label: "Báo hỏng", icon: AlertTriangle, perm: ["repair.create"] },
   { href: "/quet-qr", label: "Quét mã QR", icon: QrCode, perm: ["asset.view"] },
   { href: "/tai-san", label: "Tài sản – thiết bị", icon: Boxes, perm: ["asset.view"], group: "Quản lý" },
+  { href: "/cong-cu", label: "Công cụ dụng cụ", icon: Armchair, perm: ["asset.view"], group: "Quản lý" },
   { href: "/ke-hoach", label: "Kế hoạch bảo trì", icon: CalendarClock, perm: ["plan.view"], group: "Quản lý" },
   { href: "/viec-bao-tri", label: "Việc bảo trì", icon: ClipboardCheck, perm: ["task.view"], group: "Quản lý" },
   { href: "/lich", label: "Lịch bảo trì", icon: CalendarDays, perm: ["plan.view", "task.view"], group: "Quản lý" },

@@ -259,3 +259,19 @@ export const budgetSchema = z.object({
   amount: reqNumber("số tiền", { min: 0 }),
   note: optText(500),
 });
+
+// Công cụ dụng cụ (CCDC)
+export const toolSchema = z.object({
+  name: reqText("tên công cụ dụng cụ", 400),
+  section: optText(150),
+  unit: optText(30),
+  quantity: reqNumber("số lượng", { min: 0, int: true }),
+  damagedQty: optNumber("Số lượng hư hỏng", { min: 0, int: true }).transform((v) => v ?? 0),
+  value: optNumber("Thành tiền", { min: 0 }),
+  inServiceDate: optDate,
+  location: optText(300),
+  usedBy: optText(150),
+  status: z.enum(["IN_USE", "UNUSED", "DAMAGED", "DISPOSED"], { error: "Chọn tình trạng" }),
+  note: optText(2000),
+  clearReview: z.boolean().default(false),
+});
