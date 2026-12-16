@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 
 // Ứng dụng nội bộ sau đăng nhập: mọi trang tải dữ liệu trực tiếp qua API, không dùng bộ nhớ đệm trang (cacheComponents).
 const nextConfig: NextConfig = {
-  output: "standalone", // gọn cho Docker
+  // Bản gọn chỉ dùng khi đóng gói Docker (NEXT_STANDALONE=1). Máy xưởng Windows chạy "next start" bình thường.
+  output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
   serverExternalPackages: ["pdfmake", "exceljs"],
   turbopack: {

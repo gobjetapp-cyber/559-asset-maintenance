@@ -48,3 +48,6 @@ next-env.d.ts
 MAT_KHAU_BAN_DAU.txt
 /uploads/
 /backups/
+
+# Nhật ký chạy phần mềm trên máy xưởng
+/logs/

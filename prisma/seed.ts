@@ -33,6 +33,9 @@ const TODAY = dayOnly(NOW);
 const HISTORY_START = addMonths(TODAY, -12);
 const LABOR_RATE = 60000; // đ/giờ công
 const HOURS_PER_DAY = 16;
+// SEED_SAMPLE=0: bắt đầu sạch cho máy xưởng – chỉ tạo cài đặt, vai trò, danh mục, mẫu checklist, tài khoản admin
+// (và nhân sự thật nếu có STAFF_FILE). Không tạo máy mẫu, vật tư mẫu, lịch sử giả.
+const SAMPLE = process.env.SEED_SAMPLE !== "0";
 
 const seq: Record<string, number> = {};
 function code(prefix: string, d?: Date) {
@@ -51,7 +54,7 @@ async function main() {
     console.log("Database đã có dữ liệu – bỏ qua seed. (Muốn làm lại từ đầu: npm run db:reset)");
     return;
   }
-  console.log("Đang tạo dữ liệu mẫu…");
+  console.log(SAMPLE ? "Đang tạo dữ liệu mẫu…" : "Đang khởi tạo (không có dữ liệu mẫu)…");
 
   // ───── Cài đặt ─────
   await prisma.setting.createMany({
@@ -109,7 +112,7 @@ async function main() {
     ["NCC04", "Công ty Nồi hơi & Xử lý nước Đà Nẵng (mẫu)", "0236 3000 004"],
   ];
   const sup: Record<string, number> = {};
-  for (const [c, n, p] of supData) sup[c] = (await prisma.supplier.create({ data: { code: c, name: n, phone: p } })).id;
+  for (const [c, n, p] of SAMPLE ? supData : []) sup[c] = (await prisma.supplier.create({ data: { code: c, name: n, phone: p } })).id;
 
   const catData: [string, string][] = [
     ["MGCN", "Máy giặt công nghiệp"],
@@ -146,6 +149,7 @@ async function main() {
     ["vanhanh1", "Vận hành Giặt (mẫu)", "OPERATOR", "GIAT"],
     ["vanhanh2", "Vận hành Ủi quấn (mẫu)", "OPERATOR", "LAGAP"],
   ];
+  if (!SAMPLE) userData.splice(1);
   const user: Record<string, number> = {};
   for (const [u, n, r, d] of userData)
     user[u] = (
@@ -280,6 +284,39 @@ async function main() {
         },
       },
     });
+  }
+
+  // Ghi nhật ký + file mật khẩu ban đầu (dùng cho cả 2 chế độ)
+  async function finish() {
+    await prisma.auditLog.create({ data: { userId: user.admin, action: "SEED", description: SAMPLE ? "Tạo dữ liệu mẫu ban đầu" : "Khởi tạo phần mềm (không có dữ liệu mẫu)" } });
+
+    // Ghi mật khẩu ban đầu ra file riêng (không in ra màn hình, không đưa lên GitHub)
+    const file = path.join(process.cwd(), "MAT_KHAU_BAN_DAU.txt");
+    writeFileSync(
+      file,
+      [
+        "MẬT KHẨU BAN ĐẦU – 559 ASSET & MAINTENANCE",
+        "Mọi tài khoản dùng chung mật khẩu này lần đầu; hệ thống buộc đổi mật khẩu khi đăng nhập.",
+        "Xóa file này sau khi đã đổi mật khẩu.",
+        "",
+        `Mật khẩu: ${initialPassword}`,
+        "",
+        "Tài khoản:",
+        ...userData.map(([u, n, r]) => `  ${u.padEnd(10)} – ${n} (${ROLE_INFO[r as keyof typeof ROLE_INFO].name})`),
+        "",
+        staffCount
+          ? `Nhân sự thật: ${staffCount} tài khoản, tên đăng nhập = nv + mã số nhân viên (ví dụ nv185). Xem danh sách ở trang Người dùng.`
+          : "Chưa nhập nhân sự thật: vào Người dùng → Nhập từ danh sách nhân sự.",
+        "",
+      ].join("\r\n"),
+      "utf8",
+    );
+    console.log(SAMPLE ? "Xong dữ liệu mẫu." : "Xong khởi tạo (không có dữ liệu mẫu)." + " Mật khẩu ban đầu đã ghi vào file MAT_KHAU_BAN_DAU.txt");
+  }
+
+  if (!SAMPLE) {
+    await finish();
+    return;
   }
 
   // ───── Vật tư ─────
@@ -889,30 +926,7 @@ async function main() {
     await prisma.codeSequence.upsert({ where: { key: k }, update: { lastValue: v }, create: { key: k, lastValue: v } });
   await prisma.codeSequence.create({ data: { key: "KH", lastValue: planSeq } });
 
-  await prisma.auditLog.create({ data: { userId: user.admin, action: "SEED", description: "Tạo dữ liệu mẫu ban đầu" } });
-
-  // Ghi mật khẩu ban đầu ra file riêng (không in ra màn hình, không đưa lên GitHub)
-  const file = path.join(process.cwd(), "MAT_KHAU_BAN_DAU.txt");
-  writeFileSync(
-    file,
-    [
-      "MẬT KHẨU BAN ĐẦU – 559 ASSET & MAINTENANCE",
-      "Mọi tài khoản dùng chung mật khẩu này lần đầu; hệ thống buộc đổi mật khẩu khi đăng nhập.",
-      "Xóa file này sau khi đã đổi mật khẩu.",
-      "",
-      `Mật khẩu: ${initialPassword}`,
-      "",
-      "Tài khoản:",
-      ...userData.map(([u, n, r]) => `  ${u.padEnd(10)} – ${n} (${ROLE_INFO[r as keyof typeof ROLE_INFO].name})`),
-      "",
-      staffCount
-        ? `Nhân sự thật: ${staffCount} tài khoản, tên đăng nhập = nv + mã số nhân viên (ví dụ nv185). Xem danh sách ở trang Người dùng.`
-        : "Chưa nhập nhân sự thật: vào Người dùng → Nhập từ danh sách nhân sự.",
-      "",
-    ].join("\r\n"),
-    "utf8",
-  );
-  console.log("Xong dữ liệu mẫu. Mật khẩu ban đầu đã ghi vào file MAT_KHAU_BAN_DAU.txt");
+  await finish();
 }
 
 main()

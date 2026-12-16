@@ -77,7 +77,8 @@ async function start() {
   const c = parseUrl();
   execFileSync(
     exe("pg_ctl"),
-    ["start", "-w", "-D", dataDir, "-l", logFile, "-o", `-p ${c.port} -h 127.0.0.1`],
+    // Luôn bật ghi chắc xuống ổ đĩa: mất điện đột ngột vẫn giữ được dữ liệu đã lưu
+    ["start", "-w", "-t", "120", "-D", dataDir, "-l", logFile, "-o", `-p ${c.port} -h 127.0.0.1 -c fsync=on -c synchronous_commit=on -c full_page_writes=on`],
     // stdio "ignore": để tiến trình PostgreSQL chạy nền không giữ cửa sổ lệnh
     { stdio: "ignore", windowsHide: true },
   );
