@@ -1,0 +1,797 @@
+// 559 ASSET & MAINTENANCE – thiết kế cơ sở dữ liệu
+// Tiền tệ: đồng (VND), lưu Decimal(18,0). Số lượng vật tư: Decimal(14,2).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── PHÂN QUYỀN ─────────────────────────
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(30) // ADMIN, MANAGER, TECHNICIAN, OPERATOR
+  name        String           @db.VarChar(100)
+  description String?
+  isSystem    Boolean          @default(false) @map("is_system")
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id     Int              @id @default(autoincrement())
+  code   String           @unique @db.VarChar(60) // ví dụ asset.edit
+  name   String           @db.VarChar(150)
+  module String           @db.VarChar(50)
+  roles  RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int        @map("role_id")
+  permissionId Int        @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           Int         @id @default(autoincrement())
+  username     String      @unique @db.VarChar(50)
+  passwordHash String      @map("password_hash")
+  fullName     String      @map("full_name") @db.VarChar(150)
+  employeeCode String?     @unique @map("employee_code") @db.VarChar(30) // Mã số nhân viên (MSNV)
+  jobTitle     String?     @map("job_title") @db.VarChar(150)
+  email        String?     @db.VarChar(150)
+  phone        String?     @db.VarChar(30)
+  roleId       Int         @map("role_id")
+  departmentId Int?        @map("department_id")
+  isActive     Boolean     @default(true) @map("is_active")
+  failedLogins Int         @default(0) @map("failed_logins")
+  lockedUntil  DateTime?   @map("locked_until")
+  lastLoginAt  DateTime?   @map("last_login_at")
+  mustChangePassword Boolean @default(false) @map("must_change_password")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  role         Role        @relation(fields: [roleId], references: [id])
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  sessions     Session[]
+
+  responsibleAssets   Asset[]             @relation("AssetResponsible")
+  createdAssets       Asset[]             @relation("AssetCreatedBy")
+  assignedPlans       MaintenancePlan[]   @relation("PlanAssignee")
+  approvedPlans       MaintenancePlan[]   @relation("PlanApprover")
+  createdPlans        MaintenancePlan[]   @relation("PlanCreatedBy")
+  assignedTasks       MaintenanceTask[]   @relation("TaskAssignee")
+  performedRecords    MaintenanceRecord[] @relation("RecordPerformer")
+  exceptionRecords    MaintenanceRecord[] @relation("RecordException")
+  reportedRepairs     RepairRequest[]     @relation("RepairReporter")
+  receivedRepairs     RepairRequest[]     @relation("RepairReceiver")
+  technicianRepairs   RepairRequest[]     @relation("RepairTechnician")
+  acceptedRepairs     RepairRecord[]      @relation("RepairAcceptedBy")
+  repairStatusChanges RepairStatusHistory[]
+  assetStatusChanges  AssetStatusHistory[]
+  meterReadings       AssetMeterReading[]
+  inventoryTxns       InventoryTransaction[]
+  costs               MaintenanceCost[]
+  attachments         Attachment[]
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @db.VarChar(64) // băm SHA-256 của mã phiên
+  userId     Int      @map("user_id")
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  userAgent  String?  @map("user_agent")
+  ip         String?  @db.VarChar(64)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ───────────────────────── DANH MỤC ─────────────────────────
+
+model Department {
+  id        Int             @id @default(autoincrement())
+  code      String          @unique @db.VarChar(30)
+  name      String          @db.VarChar(150)
+  isActive  Boolean         @default(true) @map("is_active")
+  createdAt DateTime        @default(now()) @map("created_at")
+  users     User[]
+  assets    Asset[]
+  repairs   RepairRequest[]
+
+  @@map("departments")
+}
+
+model Location {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(150)
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  assets      Asset[]
+
+  @@map("locations")
+}
+
+model Supplier {
+  id          Int                    @id @default(autoincrement())
+  code        String                 @unique @db.VarChar(30)
+  name        String                 @db.VarChar(200)
+  contactName String?                @map("contact_name") @db.VarChar(150)
+  phone       String?                @db.VarChar(30)
+  email       String?                @db.VarChar(150)
+  address     String?
+  taxCode     String?                @map("tax_code") @db.VarChar(30)
+  note        String?
+  isActive    Boolean                @default(true) @map("is_active")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  assets      Asset[]
+  spareParts  SparePart[]
+  inventoryTxns InventoryTransaction[]
+
+  @@map("suppliers")
+}
+
+model AssetCategory {
+  id          Int                 @id @default(autoincrement())
+  code        String              @unique @db.VarChar(30)
+  name        String              @unique @db.VarChar(150)
+  description String?
+  sortOrder   Int                 @default(0) @map("sort_order")
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  assets      Asset[]
+  templates   ChecklistTemplate[]
+  budgets     Budget[]
+
+  @@map("asset_categories")
+}
+
+// ───────────────────────── TÀI SẢN ─────────────────────────
+
+enum AssetStatus {
+  ACTIVE        // Đang hoạt động
+  MAINTENANCE   // Đang bảo trì
+  BROKEN        // Đang hỏng
+  STOPPED       // Ngừng hoạt động
+  DISPOSED      // Đã thanh lý
+}
+
+model Asset {
+  id                 Int          @id @default(autoincrement())
+  code               String       @unique @db.VarChar(30)
+  name               String       @db.VarChar(200)
+  categoryId         Int          @map("category_id")
+  equipmentType      String?      @map("equipment_type") @db.VarChar(150)
+  manufacturer       String?      @db.VarChar(150)
+  model              String?      @db.VarChar(150)
+  serialNumber       String?      @map("serial_number") @db.VarChar(150)
+  manufactureYear    Int?         @map("manufacture_year")
+  commissionDate     DateTime?    @map("commission_date") @db.Date
+  purchaseDate       DateTime?    @map("purchase_date") @db.Date
+  supplierId         Int?         @map("supplier_id")
+  originalCost       Decimal?     @map("original_cost") @db.Decimal(18, 0)
+  depreciationMonths Int?         @map("depreciation_months")
+  locationId         Int?         @map("location_id")
+  departmentId       Int?         @map("department_id")
+  responsibleUserId  Int?         @map("responsible_user_id")
+  power              String?      @db.VarChar(100)
+  specifications     String?
+  status             AssetStatus  @default(ACTIVE)
+  maintenanceCycle   String?      @map("maintenance_cycle") @db.VarChar(200)
+  runningHours       Decimal      @default(0) @map("running_hours") @db.Decimal(12, 1)
+  operationCycles    Int          @default(0) @map("operation_cycles")
+  note               String?
+  disposedAt         DateTime?    @map("disposed_at")
+  disposalReason     String?      @map("disposal_reason")
+  createdById        Int?         @map("created_by_id")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  category        AssetCategory          @relation(fields: [categoryId], references: [id])
+  supplier        Supplier?              @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  location        Location?              @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  department      Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  responsibleUser User?                  @relation("AssetResponsible", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  createdBy       User?                  @relation("AssetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  statusHistory   AssetStatusHistory[]
+  meterReadings   AssetMeterReading[]
+  plans           MaintenancePlan[]
+  tasks           MaintenanceTask[]
+  records         MaintenanceRecord[]
+  repairs         RepairRequest[]
+  materials       MaintenanceMaterial[]
+  costs           MaintenanceCost[]
+  spareParts      SparePartAsset[]
+  inventoryTxns   InventoryTransaction[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([locationId])
+  @@index([departmentId])
+  @@index([name])
+  @@map("assets")
+}
+
+model AssetStatusHistory {
+  id          Int          @id @default(autoincrement())
+  assetId     Int          @map("asset_id")
+  fromStatus  AssetStatus? @map("from_status")
+  toStatus    AssetStatus  @map("to_status")
+  reason      String?
+  refType     String?      @map("ref_type") @db.VarChar(30) // REPAIR, MAINTENANCE, MANUAL
+  refId       Int?         @map("ref_id")
+  changedById Int?         @map("changed_by_id")
+  changedAt   DateTime     @default(now()) @map("changed_at")
+  asset       Asset        @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  changedBy   User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([assetId, changedAt])
+  @@map("asset_status_history")
+}
+
+model AssetMeterReading {
+  id           Int      @id @default(autoincrement())
+  assetId      Int      @map("asset_id")
+  readingAt    DateTime @default(now()) @map("reading_at")
+  runningHours Decimal? @map("running_hours") @db.Decimal(12, 1)
+  cycles       Int?
+  note         String?
+  recordedById Int?     @map("recorded_by_id")
+  asset        Asset    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  recordedBy   User?    @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([assetId, readingAt])
+  @@map("asset_meter_readings")
+}
+
+// ───────────────────────── BẢO TRÌ ─────────────────────────
+
+model ChecklistTemplate {
+  id          Int                     @id @default(autoincrement())
+  categoryId  Int?                    @map("category_id")
+  name        String                  @db.VarChar(200)
+  description String?
+  isActive    Boolean                 @default(true) @map("is_active")
+  createdAt   DateTime                @default(now()) @map("created_at")
+  category    AssetCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  items       ChecklistTemplateItem[]
+
+  @@map("checklist_templates")
+}
+
+model ChecklistTemplateItem {
+  id         Int               @id @default(autoincrement())
+  templateId Int               @map("template_id")
+  sortOrder  Int               @default(0) @map("sort_order")
+  content    String
+  standard   String?           // tiêu chuẩn / cách kiểm tra
+  isRequired Boolean           @default(true) @map("is_required")
+  template   ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+  @@map("checklist_template_items")
+}
+
+enum FrequencyType {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  YEARLY
+  RUNNING_HOURS
+  CYCLES
+}
+
+enum PlanStatus {
+  DRAFT     // Nháp – chờ duyệt
+  APPROVED  // Đã duyệt – đang áp dụng
+  PAUSED    // Tạm dừng
+  CANCELLED // Hủy
+}
+
+model MaintenancePlan {
+  id               Int           @id @default(autoincrement())
+  code             String        @unique @db.VarChar(30)
+  assetId          Int           @map("asset_id")
+  title            String        @db.VarChar(250)
+  description      String?
+  frequencyType    FrequencyType @map("frequency_type")
+  intervalValue    Int           @default(1) @map("interval_value") // mỗi N đơn vị (N tuần, N giờ chạy...)
+  startDate        DateTime      @map("start_date") @db.Date
+  lastDoneAt       DateTime?     @map("last_done_at") @db.Date
+  lastDoneMeter    Decimal?      @map("last_done_meter") @db.Decimal(12, 1)
+  nextDueDate      DateTime?     @map("next_due_date") @db.Date
+  nextDueMeter     Decimal?      @map("next_due_meter") @db.Decimal(12, 1)
+  remindDaysBefore Int           @default(3) @map("remind_days_before")
+  assigneeId       Int?          @map("assignee_id")
+  estimatedMinutes Int?          @map("estimated_minutes")
+  materialsNote    String?       @map("materials_note")
+  estimatedCost    Decimal?      @map("estimated_cost") @db.Decimal(18, 0)
+  note             String?
+  status           PlanStatus    @default(DRAFT)
+  approvedById     Int?          @map("approved_by_id")
+  approvedAt       DateTime?     @map("approved_at")
+  createdById      Int?          @map("created_by_id")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  asset     Asset                   @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  assignee  User?                   @relation("PlanAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  approvedBy User?                  @relation("PlanApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdBy User?                   @relation("PlanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  checklist MaintenanceChecklist[]
+  tasks     MaintenanceTask[]
+
+  @@index([assetId])
+  @@index([status, nextDueDate])
+  @@map("maintenance_plans")
+}
+
+// Checklist riêng của từng kế hoạch (sao từ mẫu theo loại máy, sửa được theo từng máy)
+model MaintenanceChecklist {
+  id         Int             @id @default(autoincrement())
+  planId     Int             @map("plan_id")
+  sortOrder  Int             @default(0) @map("sort_order")
+  content    String
+  standard   String?
+  isRequired Boolean         @default(true) @map("is_required")
+  plan       MaintenancePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@map("maintenance_checklists")
+}
+
+enum TaskStatus {
+  PENDING     // Chờ thực hiện
+  IN_PROGRESS // Đang thực hiện
+  COMPLETED   // Hoàn thành
+  SKIPPED     // Bỏ qua (có lý do)
+  CANCELLED   // Hủy
+}
+
+// Mỗi lần đến hạn của một kế hoạch = 1 việc bảo trì
+model MaintenanceTask {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique @db.VarChar(30)
+  planId      Int        @map("plan_id")
+  assetId     Int        @map("asset_id")
+  dueDate     DateTime   @map("due_date") @db.Date
+  dueMeter    Decimal?   @map("due_meter") @db.Decimal(12, 1)
+  status      TaskStatus @default(PENDING)
+  assigneeId  Int?       @map("assignee_id")
+  startedAt   DateTime?  @map("started_at")
+  completedAt DateTime?  @map("completed_at")
+  skipReason  String?    @map("skip_reason")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  plan      MaintenancePlan       @relation(fields: [planId], references: [id], onDelete: Restrict)
+  asset     Asset                 @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  assignee  User?                 @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  record    MaintenanceRecord?
+  materials MaintenanceMaterial[]
+  costs     MaintenanceCost[]
+  inventoryTxns InventoryTransaction[]
+
+  @@index([status, dueDate])
+  @@index([assetId])
+  @@index([planId])
+  @@map("maintenance_tasks")
+}
+
+enum RecordResult {
+  GOOD          // Máy tốt
+  NEEDS_REPAIR  // Phát hiện cần sửa
+}
+
+// Kết quả thực hiện bảo trì (tạo khi bắt đầu làm, chốt khi hoàn thành)
+model MaintenanceRecord {
+  id                Int           @id @default(autoincrement())
+  taskId            Int           @unique @map("task_id")
+  assetId           Int           @map("asset_id")
+  performedById     Int?          @map("performed_by_id")
+  startedAt         DateTime      @default(now()) @map("started_at")
+  finishedAt        DateTime?     @map("finished_at")
+  durationMinutes   Int?          @map("duration_minutes")
+  result            RecordResult?
+  summary           String?
+  laborCost         Decimal       @default(0) @map("labor_cost") @db.Decimal(18, 0)
+  outsourceCost     Decimal       @default(0) @map("outsource_cost") @db.Decimal(18, 0)
+  materialCost      Decimal       @default(0) @map("material_cost") @db.Decimal(18, 0)
+  meterHours        Decimal?      @map("meter_hours") @db.Decimal(12, 1)
+  meterCycles       Int?          @map("meter_cycles")
+  exceptionReason   String?       @map("exception_reason")
+  exceptionById     Int?          @map("exception_by_id")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  task        MaintenanceTask         @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  asset       Asset                   @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  performedBy User?                   @relation("RecordPerformer", fields: [performedById], references: [id], onDelete: SetNull)
+  exceptionBy User?                   @relation("RecordException", fields: [exceptionById], references: [id], onDelete: SetNull)
+  items       MaintenanceRecordItem[]
+
+  @@index([assetId, finishedAt])
+  @@map("maintenance_records")
+}
+
+enum CheckResult {
+  PENDING // Chưa kiểm
+  PASS    // Đạt
+  FAIL    // Không đạt
+  NA      // Không áp dụng
+}
+
+model MaintenanceRecordItem {
+  id         Int               @id @default(autoincrement())
+  recordId   Int               @map("record_id")
+  sortOrder  Int               @default(0) @map("sort_order")
+  content    String
+  standard   String?
+  isRequired Boolean           @default(true) @map("is_required")
+  result     CheckResult       @default(PENDING)
+  note       String?
+  checkedAt  DateTime?         @map("checked_at")
+  record     MaintenanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId])
+  @@map("maintenance_record_items")
+}
+
+// ───────────────────────── SỬA CHỮA ─────────────────────────
+
+enum Severity {
+  LOW      // Nhẹ – máy vẫn chạy
+  MEDIUM   // Trung bình
+  HIGH     // Nặng – ảnh hưởng sản xuất
+  CRITICAL // Nghiêm trọng – dừng máy / mất an toàn
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum RepairStatus {
+  NEW                // Mới tạo
+  WAITING_ACCEPT     // Chờ tiếp nhận
+  IN_PROGRESS        // Đang xử lý
+  WAITING_PARTS      // Chờ vật tư
+  WAITING_ACCEPTANCE // Chờ nghiệm thu
+  COMPLETED          // Đã hoàn thành
+  CANCELLED          // Đã hủy
+}
+
+model RepairRequest {
+  id            Int          @id @default(autoincrement())
+  code          String       @unique @db.VarChar(30)
+  assetId       Int          @map("asset_id")
+  detectedAt    DateTime     @map("detected_at")
+  reporterId    Int?         @map("reporter_id")
+  departmentId  Int?         @map("department_id")
+  description   String
+  severity      Severity     @default(MEDIUM)
+  priority      Priority     @default(NORMAL)
+  machineStopped Boolean     @default(true) @map("machine_stopped")
+  status        RepairStatus @default(WAITING_ACCEPT)
+  receiverId    Int?         @map("receiver_id")
+  technicianId  Int?         @map("technician_id")
+  receivedAt    DateTime?    @map("received_at")
+  cancelReason  String?      @map("cancel_reason")
+  maintenanceTaskId Int?     @map("maintenance_task_id") // phát sinh từ bảo trì định kỳ
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  asset         Asset                  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  reporter      User?                  @relation("RepairReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  department    Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  receiver      User?                  @relation("RepairReceiver", fields: [receiverId], references: [id], onDelete: SetNull)
+  technician    User?                  @relation("RepairTechnician", fields: [technicianId], references: [id], onDelete: SetNull)
+  record        RepairRecord?
+  statusHistory RepairStatusHistory[]
+  materials     MaintenanceMaterial[]
+  costs         MaintenanceCost[]
+  inventoryTxns InventoryTransaction[]
+
+  @@index([assetId, status])
+  @@index([status, createdAt])
+  @@map("repair_requests")
+}
+
+enum FailureCause {
+  WEAR          // Hao mòn tự nhiên
+  OPERATION     // Vận hành sai
+  NO_MAINTENANCE // Thiếu bảo trì
+  ELECTRICAL    // Sự cố điện
+  WATER_STEAM   // Nước / hơi / khí nén
+  MATERIAL      // Linh kiện kém chất lượng
+  EXTERNAL      // Tác động bên ngoài
+  OTHER         // Khác
+}
+
+model RepairRecord {
+  id               Int           @id @default(autoincrement())
+  repairRequestId  Int           @unique @map("repair_request_id")
+  causeCategory    FailureCause? @map("cause_category")
+  cause            String?
+  solution         String?
+  startedAt        DateTime?     @map("started_at")
+  finishedAt       DateTime?     @map("finished_at")
+  laborCost        Decimal       @default(0) @map("labor_cost") @db.Decimal(18, 0)
+  outsourceCost    Decimal       @default(0) @map("outsource_cost") @db.Decimal(18, 0)
+  materialCost     Decimal       @default(0) @map("material_cost") @db.Decimal(18, 0)
+  downtimeMinutes  Int?          @map("downtime_minutes")
+  repairMinutes    Int?          @map("repair_minutes")
+  acceptancePassed Boolean?      @map("acceptance_passed")
+  acceptanceNote   String?       @map("acceptance_note")
+  acceptedById     Int?          @map("accepted_by_id")
+  acceptedAt       DateTime?     @map("accepted_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  request    RepairRequest @relation(fields: [repairRequestId], references: [id], onDelete: Restrict)
+  acceptedBy User?         @relation("RepairAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@map("repair_records")
+}
+
+model RepairStatusHistory {
+  id              Int           @id @default(autoincrement())
+  repairRequestId Int           @map("repair_request_id")
+  fromStatus      RepairStatus? @map("from_status")
+  toStatus        RepairStatus  @map("to_status")
+  note            String?
+  changedById     Int?          @map("changed_by_id")
+  changedAt       DateTime      @default(now()) @map("changed_at")
+  request         RepairRequest @relation(fields: [repairRequestId], references: [id], onDelete: Cascade)
+  changedBy       User?         @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([repairRequestId])
+  @@map("repair_status_history")
+}
+
+// ───────────────────────── VẬT TƯ ─────────────────────────
+
+model SparePart {
+  id              Int       @id @default(autoincrement())
+  code            String    @unique @db.VarChar(30)
+  name            String    @db.VarChar(200)
+  groupName       String?   @map("group_name") @db.VarChar(100)
+  unit            String    @db.VarChar(30)
+  quantityOnHand  Decimal   @default(0) @map("quantity_on_hand") @db.Decimal(14, 2)
+  minQuantity     Decimal   @default(0) @map("min_quantity") @db.Decimal(14, 2)
+  unitPrice       Decimal   @default(0) @map("unit_price") @db.Decimal(18, 0)
+  supplierId      Int?      @map("supplier_id")
+  storageLocation String?   @map("storage_location") @db.VarChar(150)
+  note            String?
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  supplier     Supplier?              @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  assets       SparePartAsset[]
+  transactions InventoryTransaction[]
+  materials    MaintenanceMaterial[]
+
+  @@index([name])
+  @@map("spare_parts")
+}
+
+model SparePartAsset {
+  sparePartId Int       @map("spare_part_id")
+  assetId     Int       @map("asset_id")
+  sparePart   SparePart @relation(fields: [sparePartId], references: [id], onDelete: Cascade)
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([sparePartId, assetId])
+  @@map("spare_part_assets")
+}
+
+enum InventoryTxnType {
+  IN     // Nhập kho
+  OUT    // Xuất kho
+  ADJUST // Điều chỉnh tồn (kiểm kê)
+}
+
+model InventoryTransaction {
+  id                Int              @id @default(autoincrement())
+  code              String           @unique @db.VarChar(30)
+  sparePartId       Int              @map("spare_part_id")
+  type              InventoryTxnType
+  quantity          Decimal          @db.Decimal(14, 2) // thay đổi có dấu: + nhập, − xuất
+  unitPrice         Decimal          @default(0) @map("unit_price") @db.Decimal(18, 0)
+  totalAmount       Decimal          @default(0) @map("total_amount") @db.Decimal(18, 0)
+  balanceBefore     Decimal          @map("balance_before") @db.Decimal(14, 2)
+  balanceAfter      Decimal          @map("balance_after") @db.Decimal(14, 2)
+  repairRequestId   Int?             @map("repair_request_id")
+  maintenanceTaskId Int?             @map("maintenance_task_id")
+  assetId           Int?             @map("asset_id")
+  supplierId        Int?             @map("supplier_id")
+  note              String?
+  performedById     Int?             @map("performed_by_id")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  sparePart       SparePart        @relation(fields: [sparePartId], references: [id], onDelete: Restrict)
+  repairRequest   RepairRequest?   @relation(fields: [repairRequestId], references: [id], onDelete: Restrict)
+  maintenanceTask MaintenanceTask? @relation(fields: [maintenanceTaskId], references: [id], onDelete: Restrict)
+  asset           Asset?           @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  performedBy     User?            @relation(fields: [performedById], references: [id], onDelete: SetNull)
+  material        MaintenanceMaterial?
+
+  @@index([sparePartId, createdAt])
+  @@index([type, createdAt])
+  @@map("inventory_transactions")
+}
+
+// Vật tư đã dùng cho 1 phiếu sửa chữa hoặc 1 việc bảo trì
+model MaintenanceMaterial {
+  id                     Int      @id @default(autoincrement())
+  sparePartId            Int      @map("spare_part_id")
+  assetId                Int      @map("asset_id")
+  repairRequestId        Int?     @map("repair_request_id")
+  maintenanceTaskId      Int?     @map("maintenance_task_id")
+  inventoryTransactionId Int      @unique @map("inventory_transaction_id")
+  quantity               Decimal  @db.Decimal(14, 2)
+  unitPrice              Decimal  @map("unit_price") @db.Decimal(18, 0)
+  totalCost              Decimal  @map("total_cost") @db.Decimal(18, 0)
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  sparePart       SparePart            @relation(fields: [sparePartId], references: [id], onDelete: Restrict)
+  asset           Asset                @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  repairRequest   RepairRequest?       @relation(fields: [repairRequestId], references: [id], onDelete: Restrict)
+  maintenanceTask MaintenanceTask?     @relation(fields: [maintenanceTaskId], references: [id], onDelete: Restrict)
+  inventoryTxn    InventoryTransaction @relation(fields: [inventoryTransactionId], references: [id], onDelete: Restrict)
+
+  @@index([assetId])
+  @@index([repairRequestId])
+  @@index([maintenanceTaskId])
+  @@map("maintenance_materials")
+}
+
+// ───────────────────────── CHI PHÍ ─────────────────────────
+
+enum CostSource {
+  PREVENTIVE // Bảo trì định kỳ
+  CORRECTIVE // Sửa chữa đột xuất
+  OTHER      // Khác (mua thay thế thiết bị…)
+}
+
+enum CostCategory {
+  MATERIAL    // Vật tư
+  LABOR       // Nhân công
+  OUTSOURCE   // Thuê ngoài
+  REPLACEMENT // Thay thế thiết bị
+  OTHER       // Khác
+}
+
+model MaintenanceCost {
+  id                Int          @id @default(autoincrement())
+  assetId           Int?         @map("asset_id")
+  source            CostSource
+  category          CostCategory
+  amount            Decimal      @db.Decimal(18, 0)
+  costDate          DateTime     @map("cost_date") @db.Date
+  description       String?
+  repairRequestId   Int?         @map("repair_request_id")
+  maintenanceTaskId Int?         @map("maintenance_task_id")
+  isAuto            Boolean      @default(false) @map("is_auto") // tự sinh từ phiếu/bảo trì
+  createdById       Int?         @map("created_by_id")
+  createdAt         DateTime     @default(now()) @map("created_at")
+
+  asset           Asset?           @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  repairRequest   RepairRequest?   @relation(fields: [repairRequestId], references: [id], onDelete: Restrict)
+  maintenanceTask MaintenanceTask? @relation(fields: [maintenanceTaskId], references: [id], onDelete: Restrict)
+  createdBy       User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([costDate])
+  @@index([assetId, costDate])
+  @@map("maintenance_costs")
+}
+
+model Budget {
+  id         Int            @id @default(autoincrement())
+  year       Int
+  month      Int?           // null = ngân sách cả năm
+  categoryId Int?           @map("category_id") // null = toàn xưởng
+  amount     Decimal        @db.Decimal(18, 0)
+  note       String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+  category   AssetCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([year, month])
+  @@map("budgets")
+}
+
+// ───────────────────────── HỆ THỐNG ─────────────────────────
+
+model Attachment {
+  id           Int      @id @default(autoincrement())
+  entityType   String   @map("entity_type") @db.VarChar(30) // ASSET_IMAGE, ASSET_DOC, REPAIR_INCIDENT, REPAIR_BEFORE, REPAIR_AFTER, MAINTENANCE
+  entityId     Int      @map("entity_id")
+  fileName     String   @map("file_name") @db.VarChar(255)
+  storedName   String   @unique @map("stored_name") @db.VarChar(255)
+  mimeType     String   @map("mime_type") @db.VarChar(100)
+  size         Int
+  uploadedById Int?     @map("uploaded_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@map("attachments")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String   @db.VarChar(40)
+  title     String   @db.VarChar(250)
+  message   String?
+  link      String?  @db.VarChar(250)
+  isRead    Boolean  @default(false) @map("is_read")
+  dedupeKey String?  @map("dedupe_key") @db.VarChar(150)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  userId      Int?     @map("user_id")
+  action      String   @db.VarChar(60)
+  entityType  String?  @map("entity_type") @db.VarChar(40)
+  entityId    String?  @map("entity_id") @db.VarChar(40)
+  description String?
+  oldData     Json?    @map("old_data")
+  newData     Json?    @map("new_data")
+  ip          String?  @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key         String   @id @db.VarChar(60)
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+// Bộ đếm sinh mã tự động không trùng (SC-2612-0001…)
+model CodeSequence {
+  key       String @id @db.VarChar(40) // ví dụ "SC-2612"
+  lastValue Int    @default(0) @map("last_value")
+
+  @@map("code_sequences")
+}

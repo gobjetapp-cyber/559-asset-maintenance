@@ -1,0 +1,22 @@
+import "server-only";
+import { prisma } from "./db";
+
+export const SETTING_DEFAULTS = {
+  company_name: "Xưởng giặt 559",
+  hours_per_day: 16,
+  cycles_per_day: 18,
+  remind_days: 3,
+  labor_rate: 60000,
+  public_base_url: "",
+};
+export type Settings = typeof SETTING_DEFAULTS;
+
+export async function getSettings(): Promise<Settings> {
+  const rows = await prisma.setting.findMany();
+  const s: Record<string, unknown> = { ...SETTING_DEFAULTS };
+  for (const r of rows) {
+    const def = (SETTING_DEFAULTS as Record<string, unknown>)[r.key];
+    s[r.key] = typeof def === "number" ? Number(r.value) || def : r.value;
+  }
+  return s as Settings;
+}
