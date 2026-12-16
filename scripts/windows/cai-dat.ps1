@@ -66,6 +66,11 @@ try {
 
   # 4. Thư viện
   Buoc 4 "Tải thư viện phần mềm (lần đầu mất vài phút)"
+  if (Test-Path (Join-Path $root "node_modules\@embedded-postgres")) {
+    # Cài lại: dừng phần mềm và cơ sở dữ liệu trước, vì Windows khóa file đang chạy
+    Stop-App $root
+    & node scripts/db.mjs stop
+  }
   Chay "npm.cmd" @("ci", "--include=dev", "--no-audit", "--no-fund")
 
   # 5. Cơ sở dữ liệu

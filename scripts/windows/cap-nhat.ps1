@@ -13,8 +13,9 @@ try {
   Write-Host "[1] Sao lưu dữ liệu trước khi cập nhật"
   Chay "node" @("scripts/db.mjs", "start")
   Chay "npx.cmd" @("tsx", "--conditions=react-server", "scripts/sao-luu.ts")
-  Write-Host "[2] Dừng phần mềm"
+  Write-Host "[2] Dừng phần mềm và cơ sở dữ liệu (Windows khóa file khi đang chạy)"
   Stop-App $root
+  Chay "node" @("scripts/db.mjs", "stop")
   if ((Test-Path (Join-Path $root ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host "[3] Lấy bản mới"
     Chay "git" @("pull", "--ff-only")
@@ -24,6 +25,7 @@ try {
   Write-Host "[4] Cập nhật thư viện"
   Chay "npm.cmd" @("ci", "--include=dev", "--no-audit", "--no-fund")
   Write-Host "[5] Cập nhật cơ sở dữ liệu"
+  Chay "node" @("scripts/db.mjs", "start")
   Chay "npx.cmd" @("prisma", "migrate", "deploy")
   Write-Host "[6] Đóng gói phần mềm"
   Chay "npx.cmd" @("next", "build")
