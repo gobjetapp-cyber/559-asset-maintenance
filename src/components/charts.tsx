@@ -65,7 +65,7 @@ export function HBarChart({
   );
 }
 
-export function DonutChart({ data, height = 240 }: { data: { name: string; value: number; color: string }[]; height?: number }) {
+export function DonutChart({ data, height = 240, money: isMoney }: { data: { name: string; value: number; color: string }[]; height?: number; money?: boolean }) {
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -75,8 +75,8 @@ export function DonutChart({ data, height = 240 }: { data: { name: string; value
             <Cell key={d.name} fill={d.color} />
           ))}
         </Pie>
-        <Tooltip formatter={(v) => `${v} (${total ? Math.round((Number(v) / total) * 100) : 0}%)`} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" formatter={(v, e) => `${v}: ${(e.payload as { value?: number })?.value ?? 0}`} />
+        <Tooltip formatter={(v) => `${isMoney ? money(Number(v)) : v} (${total ? Math.round((Number(v) / total) * 100) : 0}%)`} />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" formatter={(v, e) => { const n = (e.payload as { value?: number })?.value ?? 0; return `${v}: ${isMoney ? moneyShort(n) : n}`; }} />
       </PieChart>
     </ResponsiveContainer>
   );
