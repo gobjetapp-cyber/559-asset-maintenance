@@ -5,7 +5,7 @@
 // Dữ liệu mẫu được nhận ra theo đúng mã mà prisma/seed.ts đã tạo:
 //   • 16 máy mẫu MG-01…XLNT-01 cùng toàn bộ kế hoạch, việc bảo trì, phiếu sửa chữa, giờ chạy, lịch sử, chi phí, ảnh gắn với chúng
 //   • 18 vật tư mẫu VT-… và phiếu nhập/xuất của chúng (chỉ khi vật tư đó chưa dùng cho máy thật)
-//   • nhà cung cấp có chữ "(mẫu)", tài khoản mẫu có chữ "(mẫu)" (quanly, baotri1, baotri2, vanhanh1, vanhanh2)
+//   • nhà cung cấp có chữ "(mẫu)"; 5 tài khoản mẫu quanly, baotri1, baotri2, vanhanh1, vanhanh2 (tên có chữ "(mẫu)" hoặc không có mã NV)
 //   • ngân sách mẫu (110.000.000 đ/năm, 9.000.000 đ/tháng)
 // Không đụng: tài sản cố định và CCDC thật, tài khoản nhân viên thật, admin, danh mục, mẫu checklist, cài đặt.
 import "dotenv/config";
@@ -43,7 +43,7 @@ async function main() {
   const realPartOnSample = await prisma.inventoryTransaction.count({ where: { AND: [linked, { sparePartId: { notIn: delPartIds } }] } });
   if (realPartOnSample) throw new Error(`Có ${realPartOnSample} phiếu xuất vật tư thật cho máy mẫu. Em dừng, chưa xóa gì.`);
 
-  const users = await prisma.user.findMany({ where: { username: { in: SAMPLE_USERS }, fullName: { contains: SAMPLE_MARK } }, select: { id: true, username: true } });
+  const users = await prisma.user.findMany({ where: { username: { in: SAMPLE_USERS }, OR: [{ fullName: { contains: SAMPLE_MARK } }, { employeeCode: null }] }, select: { id: true, username: true } });
   const suppliers = await prisma.supplier.findMany({ where: { name: { contains: SAMPLE_MARK } }, select: { id: true, code: true } });
   const budgetWhere = {
     categoryId: null,
