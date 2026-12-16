@@ -80,6 +80,7 @@ Lưu ý: hai máy phải cùng một bản phần mềm. Nếu báo lệch phiê
 | `DUNG-PHAN-MEM.bat` | Tắt phần mềm (trước khi bảo dưỡng máy). |
 | `SAO-LUU-NGAY.bat` | Sao lưu ngay, không cần mở phần mềm. |
 | `NHAP-DANH-MUC.bat` | Kéo thả file Excel kiểm kê TSCĐ – CCDC vào để nhập (tự sao lưu trước). |
+| `XOA-DU-LIEU-MAU.bat` | Xóa máy mẫu, phiếu mẫu, vật tư mẫu và tài khoản mẫu, giữ dữ liệu thật (tự sao lưu trước). |
 
 ## 8. Khi có sự cố
 
