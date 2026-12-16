@@ -5,9 +5,10 @@ import { api, ApiError } from "@/lib/client";
 import { useOptions } from "@/components/shared";
 import { Button, Dialog, Field, Input, Select, Textarea } from "@/components/ui";
 import { money, num } from "@/lib/format";
+import { ReplaceOldCheck } from "@/components/installations";
 
-export type PartLite = { id: number; code: string; name: string; unit: string; quantityOnHand: string; unitPrice: string; minQuantity: string };
-export type PartFull = PartLite & { groupName: string | null; supplierId: number | null; storageLocation: string | null; note: string | null; isActive: boolean; assets?: { asset: { id: number } }[] };
+export type PartLite = { id: number; code: string; name: string; unit: string; quantityOnHand: string; unitPrice: string; minQuantity: string; trackLife?: boolean };
+export type PartFull = PartLite & { groupName: string | null; supplierId: number | null; storageLocation: string | null; note: string | null; isActive: boolean; trackLife: boolean; expectedLifeDays: number | null; expectedLifeHours: number | null; assets?: { asset: { id: number } }[] };
 
 /** Thêm / sửa vật tư */
 export function PartFormDialog({ part, groups, onClose, onDone }: { part: PartFull | null; groups: string[]; onClose: () => void; onDone: (id: number) => void }) {
@@ -17,6 +18,7 @@ export function PartFormDialog({ part, groups, onClose, onDone }: { part: PartFu
     minQuantity: part ? String(Number(part.minQuantity)) : "0", unitPrice: part ? String(Number(part.unitPrice)) : "0",
     supplierId: part?.supplierId ? String(part.supplierId) : "", storageLocation: part?.storageLocation ?? "", note: part?.note ?? "",
     isActive: part?.isActive ?? true, assetIds: part?.assets?.map((a) => a.asset.id) ?? ([] as number[]), openingQuantity: "",
+    trackLife: part?.trackLife ?? false, expectedLifeDays: part?.expectedLifeDays ? String(part.expectedLifeDays) : "", expectedLifeHours: part?.expectedLifeHours ? String(part.expectedLifeHours) : "",
   });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -58,6 +60,16 @@ export function PartFormDialog({ part, groups, onClose, onDone }: { part: PartFu
         <Field label="Vị trí trong kho"><Input value={v.storageLocation} onChange={(e) => set("storageLocation", e.target.value)} placeholder="Ví dụ: Kệ C2" /></Field>
         {!part && <Field label="Tồn đầu kỳ" hint="Số lượng đang có khi bắt đầu dùng phần mềm" error={errs.openingQuantity}><Input type="number" min={0} step="any" value={v.openingQuantity} onChange={(e) => set("openingQuantity", e.target.value)} /></Field>}
         <Field label="Ghi chú" className={part ? "sm:col-span-2" : ""}><Input value={v.note} onChange={(e) => set("note", e.target.value)} /></Field>
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={v.trackLife} onChange={(e) => set("trackLife", e.target.checked)} /> Linh kiện lắp vào máy: theo dõi thời gian sử dụng</label>
+          <p className="text-xs text-slate-500">Chọn cho vòng bi, dây curoa, bạc đạn, phớt… Mỗi lần xuất kho cho máy sẽ ghi ngày lắp; lần thay sau tính ra cái cũ dùng được bao lâu. Không cần chọn cho dầu mỡ, vật tư tiêu hao.</p>
+          {v.trackLife && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Tuổi thọ dự kiến (ngày)" hint="Để trống nếu chưa biết" error={errs.expectedLifeDays}><Input type="number" min={1} value={v.expectedLifeDays} onChange={(e) => set("expectedLifeDays", e.target.value)} placeholder="Ví dụ: 180" /></Field>
+              <Field label="Tuổi thọ dự kiến (giờ chạy máy)" hint="Theo đồng hồ giờ chạy của máy" error={errs.expectedLifeHours}><Input type="number" min={1} value={v.expectedLifeHours} onChange={(e) => set("expectedLifeHours", e.target.value)} placeholder="Ví dụ: 4000" /></Field>
+            </div>
+          )}
+        </div>
         <Field label="Dùng cho máy" className="sm:col-span-2" hint="Giữ Ctrl để chọn nhiều máy">
           <select multiple className="h-32 w-full rounded-lg border border-slate-300 p-1 text-sm" value={v.assetIds.map(String)}
             onChange={(e) => set("assetIds", Array.from(e.target.selectedOptions).map((o) => Number(o.value)))}>
@@ -76,7 +88,7 @@ const TITLE = { IN: "Nhập kho", OUT: "Xuất kho", ADJUST: "Kiểm kê – đi
 /** Nhập / xuất / kiểm kê một vật tư */
 export function StockDialog({ part, type, onClose, onDone }: { part: PartLite; type: StockType; onClose: () => void; onDone: () => void }) {
   const opts = useOptions("suppliers,assets");
-  const [v, setV] = useState({ quantity: "", unitPrice: String(Number(part.unitPrice)), supplierId: "", updatePrice: true, assetId: "", note: "", actualQuantity: String(Number(part.quantityOnHand)) });
+  const [v, setV] = useState({ quantity: "", unitPrice: String(Number(part.unitPrice)), supplierId: "", updatePrice: true, assetId: "", note: "", actualQuantity: String(Number(part.quantityOnHand)), replaceOld: true });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof v, val: unknown) => setV((x) => ({ ...x, [k]: val }));
   const onHand = Number(part.quantityOnHand);
@@ -86,7 +98,7 @@ export function StockDialog({ part, type, onClose, onDone }: { part: PartLite; t
     try {
       const body =
         type === "IN" ? { type, quantity: v.quantity, unitPrice: v.unitPrice, supplierId: v.supplierId ? Number(v.supplierId) : null, updatePrice: v.updatePrice, note: v.note }
-          : type === "OUT" ? { type, quantity: v.quantity, assetId: v.assetId ? Number(v.assetId) : null, note: v.note }
+          : type === "OUT" ? { type, quantity: v.quantity, assetId: v.assetId ? Number(v.assetId) : null, note: v.note, replaceOld: v.replaceOld }
             : { type, actualQuantity: v.actualQuantity, note: v.note };
       const r = await api<{ code: string }>(`/api/parts/${part.id}/stock`, { method: "POST", json: body });
       toast.success(`Đã ghi phiếu ${r.code}`);
@@ -132,6 +144,7 @@ export function StockDialog({ part, type, onClose, onDone }: { part: PartLite; t
             </Select>
           </Field>
         )}
+        {type === "OUT" && part.trackLife && v.assetId && <div className="sm:col-span-2"><ReplaceOldCheck checked={v.replaceOld} onChange={(c) => set("replaceOld", c)} /></div>}
         <Field label={type === "IN" ? "Ghi chú (số hóa đơn…)" : type === "OUT" ? "Lý do / nơi dùng" : "Lý do điều chỉnh"} required={type !== "IN"} className="sm:col-span-2">
           <Textarea rows={2} value={v.note} onChange={(e) => set("note", e.target.value)} />
         </Field>

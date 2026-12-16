@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, useFetch } from "@/lib/client";
 import { useAuth } from "@/components/auth-provider";
@@ -11,6 +11,7 @@ import { MoneyBarChart } from "@/components/charts";
 import { money, num } from "@/lib/format";
 import { PartFormDialog, StockDialog, type PartFull, type StockType } from "../part-dialogs";
 import { TxnTable } from "../parts-page";
+import { InstallDialog, InstallTable, daysText, type InstallList } from "@/components/installations";
 
 type Txn = Parameters<typeof TxnTable>[0]["items"][number];
 type Detail = {
@@ -43,6 +44,8 @@ export default function PartDetailPage() {
   const groups = useFetch<{ groups: string[] }>(can("part.manage") ? "/api/parts?pageSize=1" : null);
   const [edit, setEdit] = useState(false);
   const [stock, setStock] = useState<StockType | null>(null);
+  const inst = useFetch<InstallList>(`/api/installations?sparePartId=${id}&state=all`);
+  const [installing, setInstalling] = useState(false);
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Spinner />;
@@ -112,6 +115,7 @@ export default function PartDetailPage() {
             <InfoRow label="Đơn vị tính">{p.unit}</InfoRow>
             <InfoRow label="Nhà cung cấp">{p.supplier?.name}</InfoRow>
             <InfoRow label="Vị trí kho">{p.storageLocation}</InfoRow>
+            <InfoRow label="Theo dõi thời gian dùng">{p.trackLife ? "Có" : "Không"}</InfoRow>
             <InfoRow label="Ghi chú">{p.note}</InfoRow>
           </div>
         </Card>
@@ -135,13 +139,28 @@ export default function PartDetailPage() {
         </Card>
       </div>
 
+      {(p.trackLife || !!inst.data?.items.length) && (
+        <Card className="mb-4">
+          <CardHeader
+            title="Lắp trên máy và thời gian sử dụng"
+            sub={[
+              p.expectedLifeDays || p.expectedLifeHours ? `Tuổi thọ dự kiến: ${[p.expectedLifeDays && `${p.expectedLifeDays} ngày`, p.expectedLifeHours && `${num(p.expectedLifeHours, 0)} giờ chạy`].filter(Boolean).join(" hoặc ")}` : "Chưa khai tuổi thọ dự kiến (bấm Sửa để khai)",
+              inst.data?.average.count ? `Thực tế trung bình: ${daysText(inst.data.average.days ?? 0)}${inst.data.average.hours != null ? `, ${num(inst.data.average.hours, 0)} giờ chạy` : ""} (${inst.data.average.count} lần thay)` : null,
+            ].filter(Boolean).join(" · ")}
+            action={can("stock.out") ? <Button size="sm" variant="secondary" onClick={() => setInstalling(true)}><Plus className="h-4 w-4" /> Ghi nhận đang lắp sẵn</Button> : undefined}
+          />
+          {!inst.data ? <Spinner /> : inst.data.items.length === 0 ? <Empty text="Chưa có lần lắp nào. Xuất kho cho máy sẽ tự ghi ngày lắp." /> : <InstallTable items={inst.data.items} showPart={false} onChanged={inst.reload} />}
+        </Card>
+      )}
+
       <Card>
         <CardHeader title="Lịch sử nhập – xuất" sub={data.txns.length >= 200 ? "200 phiếu gần nhất. Xem đầy đủ ở tab Lịch sử nhập – xuất." : undefined} />
         {txns.length === 0 ? <Empty text="Chưa có phiếu nhập/xuất" /> : <TxnTable items={txns} />}
       </Card>
 
       {edit && <PartFormDialog part={p} groups={groups.data?.groups ?? []} onClose={() => setEdit(false)} onDone={() => reload()} />}
-      {stock && <StockDialog part={p} type={stock} onClose={() => setStock(null)} onDone={reload} />}
+      {stock && <StockDialog part={p} type={stock} onClose={() => setStock(null)} onDone={() => { reload(); inst.reload(); }} />}
+      {installing && <InstallDialog partId={p.id} onClose={() => setInstalling(false)} onDone={inst.reload} />}
     </div>
   );
 }

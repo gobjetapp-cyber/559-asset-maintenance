@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardList, FileSpreadsheet, Plus, Search } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardList, FileSpreadsheet, Plus, Search, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { download, qs, useFetch } from "@/lib/client";
 import { useAuth } from "@/components/auth-provider";
@@ -10,6 +10,7 @@ import { Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, Pagination, Se
 import { money, num, dateTime } from "@/lib/format";
 import { TXN_TYPE } from "@/lib/labels";
 import { PartFormDialog, StockDialog, type PartLite, type StockType } from "./part-dialogs";
+import { InstallDialog, InstallTable, type InstallList } from "@/components/installations";
 
 type Part = PartLite & { groupName: string | null; storageLocation: string | null; isActive: boolean; isLow: boolean; supplier: { name: string } | null; _count: { assets: number } };
 type Txn = {
@@ -20,12 +21,18 @@ type Txn = {
 
 export default function PartsPage() {
   const sp = useSearchParams();
-  const [tab, setTab] = useState<"parts" | "txns">(sp.get("tab") === "txns" ? "txns" : "parts");
+  type Tab = "parts" | "installed" | "buy" | "txns";
+  const init = sp.get("tab");
+  const [tab, setTab] = useState<Tab>(init === "txns" || init === "installed" || init === "buy" ? init : "parts");
   return (
     <div>
-      <PageHeader title="Vật tư – phụ tùng" sub="Tồn kho, nhập – xuất – kiểm kê, cảnh báo sắp hết" />
-      <Tabs tabs={[{ key: "parts", label: "Tồn kho" }, { key: "txns", label: "Lịch sử nhập – xuất" }]} value={tab} onChange={setTab} />
-      {tab === "parts" ? <PartsTab /> : <TxnTab />}
+      <PageHeader title="Vật tư – phụ tùng" sub="Tồn kho, nhập – xuất – kiểm kê, linh kiện trên máy, vật tư cần mua" />
+      <Tabs
+        tabs={[{ key: "parts", label: "Tồn kho" }, { key: "installed", label: "Linh kiện trên máy" }, { key: "buy", label: "Cần mua" }, { key: "txns", label: "Lịch sử nhập – xuất" }]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "parts" ? <PartsTab /> : tab === "installed" ? <InstalledTab /> : tab === "buy" ? <BuyTab /> : <TxnTab />}
     </div>
   );
 }
@@ -177,6 +184,94 @@ function TxnTab() {
             <TxnTable items={data.items} />
             <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => set("page", p)} />
           </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/** Linh kiện đang lắp / đã thay trên các máy, kèm thời gian đã dùng */
+function InstalledTab() {
+  const { can } = useAuth();
+  const [f, setF] = useState({ state: "open", due: "", q: "" });
+  const [q, setQ] = useState("");
+  const { data, error, loading, reload } = useFetch<InstallList>(`/api/installations${qs(f)}`);
+  const [adding, setAdding] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  return (
+    <>
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <StatCard label="Linh kiện đang lắp" value={data ? data.openCount : "…"} icon={<ClipboardList className="h-5 w-5" />} />
+        <StatCard label="Sắp đến hạn / quá tuổi thọ" value={data ? data.dueCount : "…"} tone={data?.dueCount ? "amber" : "green"} icon={<AlertTriangle className="h-5 w-5" />} />
+        <StatCard label="Tuổi thọ trung bình (đã thay)" value={data?.average.days != null ? `${data.average.days} ngày` : "—"} sub={data?.average.count ? `${data.average.count} lần thay${data.average.hours != null ? ` · ${num(data.average.hours, 0)} giờ chạy` : ""}` : "Chưa có lần thay nào"} tone="slate" />
+      </div>
+      <Card className="mb-4 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <form className="flex w-full gap-2 sm:w-72" onSubmit={(e) => { e.preventDefault(); setF((x) => ({ ...x, q: q.trim() })); }}>
+            <Input placeholder="Tìm máy, linh kiện…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Button type="submit" variant="secondary" aria-label="Tìm"><Search className="h-4 w-4" /></Button>
+          </form>
+          <Select className="w-full sm:w-44" value={f.state} onChange={(e) => setF((x) => ({ ...x, state: e.target.value }))}>
+            <option value="open">Đang lắp trên máy</option>
+            <option value="removed">Đã tháo / đã thay</option>
+            <option value="all">Tất cả</option>
+          </Select>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.due === "1"} onChange={(e) => setF((x) => ({ ...x, due: e.target.checked ? "1" : "" }))} /> Chỉ cái sắp đến hạn thay</label>
+          <div className="flex-1" />
+          <Button variant="secondary" loading={exporting} onClick={async () => { setExporting(true); try { await download(`/api/installations/export${qs(f)}`, "linh-kien-tren-may.xlsx"); } catch (e) { toast.error((e as Error).message); } finally { setExporting(false); } }}>
+            <FileSpreadsheet className="h-4 w-4" /> Xuất Excel
+          </Button>
+          {can("stock.out") && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Ghi nhận đang lắp sẵn</Button>}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Mỗi lần xuất kho linh kiện cho máy (trong phiếu sửa chữa, việc bảo trì hoặc xuất kho chọn máy) sẽ ghi ngày lắp. Chỉ áp dụng cho vật tư có chọn “theo dõi thời gian sử dụng”.</p>
+      </Card>
+      <Card>
+        {error ? <div className="p-4"><ErrorBox message={error} onRetry={reload} /></div> : loading && !data ? <Spinner /> : !data?.items.length ? <Empty text="Chưa có linh kiện nào được ghi lắp trên máy" /> : <InstallTable items={data.items} onChanged={reload} />}
+      </Card>
+      {adding && <InstallDialog onClose={() => setAdding(false)} onDone={reload} />}
+    </>
+  );
+}
+
+type BuyItem = { id: number; code: string; name: string; unit: string; supplier: string | null; onHand: number; minQuantity: number; dueQty: number; buy: number; unitPrice: number; amount: number; reason: string };
+
+/** Vật tư đề xuất mua: dưới mức tối thiểu hoặc không đủ cho linh kiện sắp đến hạn thay */
+function BuyTab() {
+  const { data, error, loading, reload } = useFetch<{ items: BuyItem[]; total: number }>("/api/parts/purchase");
+  const [exporting, setExporting] = useState(false);
+  return (
+    <>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <StatCard label="Mặt hàng cần mua" value={data ? data.items.length : "…"} tone={data?.items.length ? "amber" : "green"} icon={<ShoppingCart className="h-5 w-5" />} />
+        <StatCard label="Thành tiền dự kiến" value={data ? money(data.total) : "…"} tone="slate" />
+      </div>
+      <Card className="mb-4 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="flex-1 text-sm text-slate-600">Số đề xuất mua = gấp đôi mức tồn tối thiểu + số linh kiện trên máy sắp đến hạn thay − tồn kho hiện tại. Anh sửa lại số lượng trong file Excel trước khi trình duyệt.</p>
+          <Button variant="secondary" loading={exporting} onClick={async () => { setExporting(true); try { await download("/api/parts/purchase/export", "de-xuat-mua-vat-tu.xlsx"); } catch (e) { toast.error((e as Error).message); } finally { setExporting(false); } }}>
+            <FileSpreadsheet className="h-4 w-4" /> Xuất Excel đề xuất mua
+          </Button>
+        </div>
+      </Card>
+      <Card>
+        {error ? <div className="p-4"><ErrorBox message={error} onRetry={reload} /></div> : loading && !data ? <Spinner /> : !data?.items.length ? <Empty text="Chưa có vật tư nào cần mua" /> : (
+          <Table>
+            <thead><tr><Th>Mã</Th><Th>Tên vật tư</Th><Th className="text-right">Tồn</Th><Th className="text-right">Tối thiểu</Th><Th className="text-right">Sắp phải thay</Th><Th className="text-right">Đề xuất mua</Th><Th className="text-right">Thành tiền</Th><Th>Lý do</Th></tr></thead>
+            <tbody>
+              {data.items.map((x) => (
+                <tr key={x.id} className="hover:bg-slate-50">
+                  <Td><Link className="font-medium text-brand-700 hover:underline" href={`/vat-tu/${x.id}`}>{x.code}</Link></Td>
+                  <Td>{x.name}<div className="text-xs text-slate-400">{x.supplier}</div></Td>
+                  <Td className="text-right">{num(x.onHand)} {x.unit}</Td>
+                  <Td className="text-right text-slate-500">{num(x.minQuantity)}</Td>
+                  <Td className="text-right">{x.dueQty ? num(x.dueQty) : "—"}</Td>
+                  <Td className="whitespace-nowrap text-right font-semibold">{num(x.buy)} {x.unit}</Td>
+                  <Td className="whitespace-nowrap text-right">{money(x.amount)}</Td>
+                  <Td className="text-xs text-slate-600">{x.reason}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
     </>

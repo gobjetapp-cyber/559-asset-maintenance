@@ -235,13 +235,35 @@ export const partSchema = z.object({
   isActive: z.boolean().default(true),
   assetIds: z.array(z.number().int().positive()).max(500).default([]),
   openingQuantity: optNumber("Tồn đầu kỳ", { min: 0 }),
+  trackLife: z.boolean().default(false),
+  expectedLifeDays: optNumber("Tuổi thọ dự kiến (ngày)", { min: 1, int: true }),
+  expectedLifeHours: optNumber("Tuổi thọ dự kiến (giờ chạy)", { min: 1, int: true }),
 });
 
 export const stockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("IN"), quantity: reqNumber("số lượng", { gt0: true }), unitPrice: optNumber("Đơn giá", { min: 0 }), supplierId: optId, updatePrice: z.boolean().default(true), note: optText(500) }),
-  z.object({ type: z.literal("OUT"), quantity: reqNumber("số lượng", { gt0: true }), assetId: optId, note: reqText("lý do / nơi dùng", 500) }),
+  z.object({ type: z.literal("OUT"), quantity: reqNumber("số lượng", { gt0: true }), assetId: optId, note: reqText("lý do / nơi dùng", 500), replaceOld: z.boolean().default(true) }),
   z.object({ type: z.literal("ADJUST"), actualQuantity: reqNumber("tồn thực tế", { min: 0 }), note: reqText("lý do điều chỉnh", 500) }),
 ]);
+
+/** Vật tư xuất cho phiếu sửa chữa / việc bảo trì */
+export const materialSchema = z.object({ sparePartId: reqId("vật tư"), quantity: reqNumber("số lượng", { gt0: true }), replaceOld: z.boolean().default(true) });
+
+/** Ghi nhận linh kiện đang lắp sẵn trên máy (lắp từ trước khi dùng phần mềm) */
+export const installSchema = z.object({
+  sparePartId: reqId("vật tư"),
+  assetId: reqId("máy"),
+  quantity: reqNumber("số lượng", { gt0: true }),
+  installedAt: reqDate("ngày lắp"),
+  note: optText(500),
+});
+
+/** Ghi tháo linh kiện ra khỏi máy */
+export const removeInstallSchema = z.object({
+  removedAt: reqDate("ngày tháo"),
+  quantity: optNumber("Số lượng tháo", { min: 0 }),
+  reason: reqText("lý do tháo", 500),
+});
 
 export const costSchema = z.object({
   assetId: optId,

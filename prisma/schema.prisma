@@ -223,6 +223,7 @@ model Asset {
   costs           MaintenanceCost[]
   spareParts      SparePartAsset[]
   inventoryTxns   InventoryTransaction[]
+  partInstallations PartInstallation[]
 
   @@index([categoryId])
   @@index([status])
@@ -586,6 +587,10 @@ model SparePart {
   storageLocation String?   @map("storage_location") @db.VarChar(150)
   note            String?
   isActive        Boolean   @default(true) @map("is_active")
+  // Linh kiện lắp vào máy (vòng bi, dây curoa…): theo dõi ngày lắp, thời gian dùng đến khi thay
+  trackLife         Boolean @default(false) @map("track_life")
+  expectedLifeDays  Int?    @map("expected_life_days")
+  expectedLifeHours Int?    @map("expected_life_hours")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
@@ -593,6 +598,7 @@ model SparePart {
   assets       SparePartAsset[]
   transactions InventoryTransaction[]
   materials    MaintenanceMaterial[]
+  installations PartInstallation[]
 
   @@index([name])
   @@map("spare_parts")
@@ -668,6 +674,36 @@ model MaintenanceMaterial {
   @@index([repairRequestId])
   @@index([maintenanceTaskId])
   @@map("maintenance_materials")
+}
+
+// Một lần lắp linh kiện vào máy. Còn đang lắp khi removedAt trống.
+// Lần xuất kho sau cho cùng máy + cùng linh kiện sẽ tự đóng lần lắp cũ nhất (thay thế).
+model PartInstallation {
+  id                     Int       @id @default(autoincrement())
+  sparePartId            Int       @map("spare_part_id")
+  assetId                Int       @map("asset_id")
+  quantity               Decimal   @db.Decimal(14, 2)
+  installedAt            DateTime  @map("installed_at")
+  installHours           Decimal?  @map("install_hours") @db.Decimal(12, 1)
+  inventoryTransactionId Int?      @map("inventory_transaction_id")
+  repairRequestId        Int?      @map("repair_request_id")
+  maintenanceTaskId      Int?      @map("maintenance_task_id")
+  removedAt              DateTime? @map("removed_at")
+  removeHours            Decimal?  @map("remove_hours") @db.Decimal(12, 1)
+  removeReason           String?   @map("remove_reason") @db.VarChar(500)
+  removedByTxnId         Int?      @map("removed_by_txn_id")
+  note                   String?   @db.VarChar(500)
+  createdById            Int?      @map("created_by_id")
+  createdAt              DateTime  @default(now()) @map("created_at")
+
+  sparePart SparePart @relation(fields: [sparePartId], references: [id], onDelete: Cascade)
+  asset     Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, sparePartId, removedAt])
+  @@index([sparePartId, removedAt])
+  @@index([inventoryTransactionId])
+  @@index([removedByTxnId])
+  @@map("part_installations")
 }
 
 // ───────────────────────── CHI PHÍ ─────────────────────────

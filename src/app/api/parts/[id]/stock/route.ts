@@ -17,7 +17,7 @@ export const POST = api(["stock.in", "stock.out", "stock.adjust"], async ({ req,
       d.type === "IN"
         ? await stockIn(tx, { sparePartId: id, quantity: d.quantity, unitPrice: d.unitPrice, supplierId: d.supplierId, note: d.note, userId: user.id, updatePrice: d.updatePrice })
         : d.type === "OUT"
-          ? (await stockOut(tx, { sparePartId: id, quantity: d.quantity, assetId: d.assetId, note: d.note, userId: user.id })).txn
+          ? (await stockOut(tx, { sparePartId: id, quantity: d.quantity, assetId: d.assetId, note: d.note, userId: user.id, replaceOld: d.replaceOld })).txn
           : await adjustStock(tx, { sparePartId: id, actualQuantity: d.actualQuantity, note: d.note, userId: user.id });
     const code = r.code;
     // Xuất cho một máy (ngoài phiếu sửa chữa / bảo trì) → ghi chi phí vật tư cho máy đó

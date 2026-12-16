@@ -15,7 +15,7 @@ export type Options = {
   suppliers?: Opt[];
   users?: { id: number; fullName: string; role: { code: string; name: string } }[];
   assets?: { id: number; code: string; name: string; status: string; categoryId: number }[];
-  spareParts?: { id: number; code: string; name: string; unit: string; quantityOnHand: string; unitPrice: string; minQuantity: string }[];
+  spareParts?: { id: number; code: string; name: string; unit: string; quantityOnHand: string; unitPrice: string; minQuantity: string; trackLife: boolean }[];
   templates?: { id: number; name: string; categoryId: number | null }[];
 };
 

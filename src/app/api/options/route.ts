@@ -29,7 +29,7 @@ export const GET = api(null, async ({ req }) => {
     out.spareParts = await prisma.sparePart.findMany({
       where: { isActive: true },
       orderBy: { code: "asc" },
-      select: { id: true, code: true, name: true, unit: true, quantityOnHand: true, unitPrice: true, minQuantity: true },
+      select: { id: true, code: true, name: true, unit: true, quantityOnHand: true, unitPrice: true, minQuantity: true, trackLife: true },
     });
   if (want.includes("templates"))
     out.templates = await prisma.checklistTemplate.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, categoryId: true } });

@@ -1,12 +1,10 @@
-import { z } from "zod";
 import { api, idParam, parseBody } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, notFound } from "@/lib/errors";
 import { returnMaterial, stockOut } from "@/lib/inventory";
-import { reqId, reqNumber } from "@/lib/validators";
+import { materialSchema as schema } from "@/lib/validators";
 
-const schema = z.object({ sparePartId: reqId("vật tư"), quantity: reqNumber("số lượng", { gt0: true }) });
 
 // Xuất vật tư dùng cho việc bảo trì (tự trừ tồn)
 export const POST = api(["stock.out"], async ({ req, params, user }) => {

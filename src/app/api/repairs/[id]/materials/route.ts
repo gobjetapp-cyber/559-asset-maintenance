@@ -1,12 +1,10 @@
-import { z } from "zod";
 import { api, idParam, parseBody } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, notFound } from "@/lib/errors";
 import { returnMaterial, stockOut } from "@/lib/inventory";
-import { reqId, reqNumber } from "@/lib/validators";
+import { materialSchema as schema } from "@/lib/validators";
 
-const schema = z.object({ sparePartId: reqId("vật tư"), quantity: reqNumber("số lượng", { gt0: true }) });
 const WORKING = ["IN_PROGRESS", "WAITING_PARTS"];
 
 // Xuất vật tư cho phiếu sửa chữa (tự trừ tồn, không cho xuất quá tồn)

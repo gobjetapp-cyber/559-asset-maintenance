@@ -2,6 +2,7 @@ import "server-only";
 import type { Tx } from "./db";
 import { badRequest, notFound } from "./errors";
 import { nextMonthlyCode } from "./codes";
+import { installPart, undoInstall } from "./part-install";
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -49,13 +50,15 @@ export async function stockOut(
     repairRequestId?: number | null;
     maintenanceTaskId?: number | null;
     note?: string | null;
+    /** Linh kiện có theo dõi thời gian dùng: lắp mới thì tháo cái cũ nhất đang lắp trên máy (mặc định có) */
+    replaceOld?: boolean;
   },
 ) {
   if (!(p.quantity > 0)) throw badRequest("Số lượng xuất phải lớn hơn 0");
-  const rows = await tx.$queryRaw<{ before: string; after: string; unit_price: string; name: string; unit: string }[]>`
+  const rows = await tx.$queryRaw<{ before: string; after: string; unit_price: string; name: string; unit: string; track_life: boolean }[]>`
     UPDATE spare_parts SET quantity_on_hand = quantity_on_hand - ${p.quantity}, updated_at = now()
     WHERE id = ${p.sparePartId} AND is_active AND quantity_on_hand >= ${p.quantity}
-    RETURNING (quantity_on_hand + ${p.quantity})::text AS before, quantity_on_hand::text AS after, unit_price::text, name, unit`;
+    RETURNING (quantity_on_hand + ${p.quantity})::text AS before, quantity_on_hand::text AS after, unit_price::text, name, unit, track_life`;
   if (!rows.length) {
     const part = await tx.sparePart.findUnique({ where: { id: p.sparePartId } });
     if (!part) throw notFound("Vật tư");
@@ -95,7 +98,23 @@ export async function stockOut(
       },
     });
   }
-  return { txn, total, name: rows[0].name, unit: rows[0].unit };
+  // Linh kiện lắp vào máy: ghi ngày lắp để sau này tính được thời gian sử dụng
+  let replaced = 0;
+  if (p.assetId && rows[0].track_life) {
+    const r = await installPart(tx, {
+      sparePartId: p.sparePartId,
+      assetId: p.assetId,
+      quantity: p.quantity,
+      installedAt: txn.createdAt,
+      inventoryTransactionId: txn.id,
+      repairRequestId: p.repairRequestId ?? null,
+      maintenanceTaskId: p.maintenanceTaskId ?? null,
+      replaceOld: p.replaceOld ?? true,
+      userId: p.userId,
+    });
+    replaced = r.replaced;
+  }
+  return { txn, total, name: rows[0].name, unit: rows[0].unit, replaced };
 }
 
 /** Điều chỉnh tồn theo kiểm kê thực tế */
@@ -148,6 +167,8 @@ export async function returnMaterial(tx: Tx, materialId: number, userId: number,
       performedById: userId,
     },
   });
+  // Bỏ lần lắp linh kiện của phiếu xuất này, mở lại cái cũ mà nó đã thay
+  await undoInstall(tx, m.inventoryTransactionId);
   // Giữ phiếu xuất gốc trong lịch sử kho, chỉ bỏ dòng "vật tư đã dùng"
   await tx.maintenanceMaterial.delete({ where: { id: materialId } });
 }

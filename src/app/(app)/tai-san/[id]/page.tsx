@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, download, useFetch } from "@/lib/client";
 import { useAuth } from "@/components/auth-provider";
 import { Attachments, type AttachmentItem } from "@/components/shared";
+import { AssetInstallCard } from "@/components/installations";
 import {
   Badge, Button, Card, CardHeader, Dialog, Empty, ErrorBox, Field, InfoRow, Input, PageHeader, Select, Spinner, StatCard, StatusBadge, Table, Tabs, Td, Textarea, Th,
 } from "@/components/ui";
@@ -315,6 +316,7 @@ export default function AssetDetailPage() {
         </Card>
       )}
 
+      {tab === "parts" && <AssetInstallCard assetId={Number(id)} />}
       {tab === "parts" && (
         <Card>
           <CardHeader title="Vật tư, linh kiện đã thay" />
