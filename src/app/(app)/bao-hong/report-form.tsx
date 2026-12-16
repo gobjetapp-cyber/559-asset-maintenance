@@ -80,7 +80,7 @@ export default function ReportForm() {
         <div>
           <div className="mb-1 flex items-center justify-between">
             <span className="text-sm font-medium text-slate-700">1. Máy bị hỏng <span className="text-red-600">*</span></span>
-            <Link href="/quet-qr" className="inline-flex items-center gap-1 text-sm text-brand-700"><QrCode className="h-4 w-4" /> Quét mã QR trên máy</Link>
+            <Link href="/quet-qr?for=bao-hong" className="inline-flex items-center gap-1 text-sm text-brand-700"><QrCode className="h-4 w-4" /> Quét mã QR trên máy</Link>
           </div>
           <Select className="h-12 text-base" value={assetId} onChange={(e) => setAssetId(e.target.value)}>
             <option value="">— Chọn máy —</option>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, FileSpreadsheet, Search, AlertTriangle } from "lucide-react";
+import { Plus, FileSpreadsheet, Search, AlertTriangle, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { download, qs, useFetch } from "@/lib/client";
 import { useAuth } from "@/components/auth-provider";
@@ -71,6 +71,11 @@ export default function AssetList() {
             >
               <FileSpreadsheet className="h-4 w-4" /> Xuất Excel
             </Button>
+            <Link href={`/tai-san/tem${qs({ ...filters, page: undefined, sort: filters.sort !== "code" ? filters.sort : undefined })}`} title="In tem QR cho các máy đang lọc">
+              <Button variant="secondary">
+                <QrCode className="h-4 w-4" /> In tem QR
+              </Button>
+            </Link>
             {can("asset.create") && (
               <Link href="/tai-san/moi">
                 <Button>

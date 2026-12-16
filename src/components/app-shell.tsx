@@ -116,7 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
           <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:px-4">
             <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Mở menu">
               <Menu className="h-5 w-5" />
@@ -134,7 +134,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1400px] flex-1 p-3 pb-24 sm:p-5 lg:pb-6">{children}</main>
+          <main className="mx-auto w-full max-w-[1400px] flex-1 p-3 pb-24 sm:p-5 lg:pb-6 print:max-w-none print:p-0">{children}</main>
         </div>
         {/* Thanh dưới cho điện thoại */}
         <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-200 bg-white lg:hidden" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, 1fr)` }}>
