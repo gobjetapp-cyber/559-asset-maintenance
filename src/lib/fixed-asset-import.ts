@@ -199,6 +199,8 @@ export function parseFixedAssetGrids(grids: Grid[]) {
         if (stt && /^\d+$/.test(stt)) skipped.push({ sheet: g.name, name, reason: "Không có mã TSCĐ (giá trị đã phân bổ vào tài sản khác)" });
         continue;
       }
+      // Mã TSCĐ dạng chữ + số (NX1, MMTB21, PM01…); dòng chữ ký, tiêu đề cuối bảng không phải tài sản
+      if (!/^[A-Z]{1,8}\d+[A-Z0-9.\-]*$/.test(code)) continue;
       const qty = toNumber(get(row, cols.qty));
       if (qty === 0) {
         skipped.push({ sheet: g.name, name, reason: "Số lượng bằng 0" });
@@ -270,7 +272,9 @@ export async function workbookToGrids(buf: ArrayBuffer | Buffer): Promise<Grid[]
     ws.eachRow({ includeEmpty: true }, (row, r) => {
       const out: string[] = [];
       row.eachCell({ includeEmpty: true }, (c, i) => {
-        out[i - 1] = cellText(c.value);
+        // Ô gộp: chỉ ô đầu giữ giá trị. Thư viện đọc Excel lặp lại giá trị ở các ô còn lại của vùng gộp,
+        // làm cộng trùng tiền (ô Thành tiền gộp 2 dòng) hoặc đọc nhầm dòng chữ ký thành tài sản.
+        out[i - 1] = c.isMerged && c.master && c.master.address !== c.address ? "" : cellText(c.value);
       });
       rows[r - 1] = out;
     });

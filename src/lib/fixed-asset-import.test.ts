@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryFor, deptFor, locationName, makerModel, parseFixedAssetGrids, statusFor } from "./fixed-asset-import";
+import { categoryFor, deptFor, locationName, makerModel, parseFixedAssetGrids, statusFor, workbookToGrids } from "./fixed-asset-import";
 
 // Dữ liệu giả lập (không phải số liệu thật của xưởng)
 const header = ["Stt", "Mã TSCĐ / Asset code", "Tên TSCĐ/ Asset name", "Seri No", "Ngày/ Date", "Số lượng", "Thành Tiền", "Bộ phận /Dept", "Hình ảnh", "Vị Trí", "Ghi Chú/ note", "Tình Trạng"];
@@ -79,5 +79,23 @@ describe("quy đổi", () => {
     expect(categoryFor("MMTB", "Hệ thống đường ống lò hơi")[0]).toBe("HTCH");
     expect(categoryFor("MMTB", "Lò hơi 3 tấn")[0]).toBe("NH");
     expect(makerModel("Máy ủi hút chân không Model classic 110 Pony - P1")).toEqual({ manufacturer: "Pony", model: "classic 110" });
+  });
+
+  it("ô gộp: không lặp giá trị sang ô khác, không đọc dòng chữ ký thành tài sản", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("giảm tscđ");
+    ws.addRow(["Stt/ No", "Mã TSCĐ / Asset code", "Tên TSCĐ/ Asset name", "Seri No", "Ngày/ Date", "Số lượng/ Quantity", "Thành Tiền/ Amount"]);
+    ws.addRow(["V", "", "TSCĐ Vô hình - PM máy tính", "", "", 2, 100]);
+    ws.addRow([1, "PM01", "Phần mềm quản lý nhân sự", "", "2017-01-01", 1, 60]);
+    ws.addRow([2, "PM02", "Phần mềm Fast", "", "2017-01-01", 1, 40]);
+    ws.addRow([3, "PM03", "Phần mềm kèm theo", "", "2017-01-01", 1, null]);
+    ws.mergeCells("G4:G5"); // Thành tiền gộp 2 dòng
+    ws.addRow(["ĐẠI DIỆN CÔNG TY 559"]);
+    ws.mergeCells("A6:C6"); // dòng chữ ký gộp ngang
+    const buf = await wb.xlsx.writeBuffer();
+    const p = parseFixedAssetGrids(await workbookToGrids(buf as ArrayBuffer));
+    expect(p.rows.map((r) => r.code)).toEqual(["PM01", "PM02", "PM03"]);
+    expect(p.rows.find((r) => r.code === "PM03")!.amount).toBeNull();
   });
 });
