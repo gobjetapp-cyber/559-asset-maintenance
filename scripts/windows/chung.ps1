@@ -13,7 +13,8 @@ function Stop-App($root) {
     $pidFile = Join-Path $root "logs\$f"
     if (Test-Path $pidFile) {
       $id = [int](Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
-      if ($id) { & taskkill.exe /PID $id /T /F 2>&1 | Out-Null }
+      # Tiến trình con có thể đã tắt theo tiến trình cha: bỏ qua lỗi "not found"
+      if ($id) { try { & cmd.exe /c "taskkill /PID $id /T /F >nul 2>&1" } catch { } }
       Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
     }
   }
