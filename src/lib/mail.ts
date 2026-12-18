@@ -1,9 +1,10 @@
 import "server-only";
 // Gửi mail thông báo qua Gmail (hoặc máy chủ SMTP khác).
 // Tài khoản gửi nằm trong file .env (không lưu trong cơ sở dữ liệu, không đưa lên GitHub):
-//   SMTP_USER=gobjet.app@gmail.com
+//   SMTP_USER=<địa chỉ Gmail dùng để gửi>
 //   SMTP_PASS=<mật khẩu ứng dụng 16 ký tự của Google>
 //   (tùy chọn) SMTP_HOST=smtp.gmail.com  SMTP_PORT=465  MAIL_FROM_NAME=559 Bảo trì
+//   (tùy chọn) MAIL_LINK_URL=https://... địa chỉ mở phần mềm từ mọi nơi, gắn vào nút "Mở phần mềm" trong mail
 // File .env được đọc lại mỗi lần gửi, nên chạy CAI-MAIL.bat xong là dùng được ngay, không cần khởi động lại.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -52,10 +53,19 @@ export async function mailEnabled() {
   return String(s.mail_enabled) !== "0" && !!readConfig();
 }
 
-/** Địa chỉ mở phần mềm để gắn link trong mail ("" nếu chưa cài đặt) */
+/**
+ * Địa chỉ mở phần mềm để gắn link trong mail ("" nếu chưa có). Ưu tiên MAIL_LINK_URL trong .env
+ * (mở được cả ngoài xưởng, ví dụ địa chỉ Tailscale Funnel), sau đó tới địa chỉ in tem QR trong Cài đặt.
+ */
 export async function appBaseUrl() {
   const s = await getSettings();
-  return (String(s.public_base_url || "").trim() || process.env.PUBLIC_BASE_URL?.trim() || "").replace(/\/+$/, "");
+  let fromEnv = process.env.MAIL_LINK_URL ?? "";
+  try {
+    fromEnv = parse(readFileSync(path.join(process.cwd(), ".env")))["MAIL_LINK_URL"] ?? fromEnv;
+  } catch {
+    // không có file .env
+  }
+  return (fromEnv.trim() || String(s.public_base_url || "").trim() || process.env.PUBLIC_BASE_URL?.trim() || "").replace(/\/+$/, "");
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
