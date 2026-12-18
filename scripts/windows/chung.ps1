@@ -23,3 +23,26 @@ function Stop-App($root) {
 function Test-AppUp($port) {
   return [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
 }
+
+# Cổng cơ sở dữ liệu: lấy từ DATABASE_URL (hoặc PGPORT) trong file .env, mặc định 55432
+function Get-DbPort($root) {
+  $lines = Get-Content (Join-Path $root ".env") -ErrorAction SilentlyContinue
+  $url = $lines | Where-Object { $_ -match "^\s*DATABASE_URL\s*=" } | Select-Object -First 1
+  if ($url -and $url -match "@[^:/]+:(\d+)/") { return [int]$Matches[1] }
+  $pg = $lines | Where-Object { $_ -match "^\s*PGPORT\s*=\s*(\d+)" } | Select-Object -First 1
+  if ($pg -and $pg -match "(\d+)\s*$") { return [int]$Matches[1] }
+  return 55432
+}
+
+# Cơ sở dữ liệu có nhận kết nối không? (thử mở kết nối tới 127.0.0.1, chờ tối đa 3 giây)
+function Test-DbUp($port) {
+  $c = New-Object System.Net.Sockets.TcpClient
+  try {
+    $t = $c.ConnectAsync("127.0.0.1", $port)
+    return ($t.Wait(3000) -and $c.Connected)
+  } catch {
+    return $false
+  } finally {
+    $c.Close()
+  }
+}

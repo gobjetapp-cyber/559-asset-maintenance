@@ -81,6 +81,7 @@ Lưu ý: hai máy phải cùng một bản phần mềm. Nếu báo lệch phiê
 | `SAO-LUU-NGAY.bat` | Sao lưu ngay, không cần mở phần mềm. |
 | `NHAP-DANH-MUC.bat` | Kéo thả file Excel kiểm kê TSCĐ – CCDC vào để nhập (tự sao lưu trước). |
 | `XOA-DU-LIEU-MAU.bat` | Xóa máy mẫu, phiếu mẫu, vật tư mẫu và tài khoản mẫu, giữ dữ liệu thật (tự sao lưu trước). |
+| `XOA-PHIEU-SUA-CHUA.bat` | **Chỉ Admin.** Xóa hẳn phiếu sửa chữa nhập nhầm / phiếu thử, ví dụ `XOA-PHIEU-SUA-CHUA.bat SC-2612-0001`. Liệt kê trước, hỏi lại, tự sao lưu rồi mới xóa; vật tư đã xuất được trả lại kho. Trong phần mềm, Admin cũng có nút **Xóa phiếu** ở trang chi tiết phiếu (phải gõ đúng mã phiếu). |
 
 ## 8. Khi có sự cố
 

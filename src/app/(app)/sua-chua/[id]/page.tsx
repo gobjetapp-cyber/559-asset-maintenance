@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, CheckCircle2, Clock, Hand, PackageSearch, Pencil, Play, Printer, Trash2, Wrench, XCircle } from "lucide-react";
 import { api, useFetch } from "@/lib/client";
@@ -33,7 +34,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { can, me } = useAuth();
   const { data: r, error, reload } = useFetch<R>(`/api/repairs/${id}`);
-  const [dlg, setDlg] = useState<null | "accept" | "edit" | "material" | "wait" | "reject" | "cancel" | "approve">(null);
+  const [dlg, setDlg] = useState<null | "accept" | "edit" | "material" | "wait" | "reject" | "cancel" | "approve" | "delete">(null);
   const [busy, setBusy] = useState(false);
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!r) return <Spinner />;
@@ -90,6 +91,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             )}
             {canCancel && <Button variant="secondary" className="text-red-600" onClick={() => setDlg("cancel")}>Hủy phiếu</Button>}
             <Button variant="ghost" onClick={() => window.print()}><Printer className="h-4 w-4" /> In</Button>
+            {me.roleCode === "ADMIN" && <Button variant="ghost" className="text-red-600" onClick={() => setDlg("delete")}><Trash2 className="h-4 w-4" /> Xóa phiếu</Button>}
           </>
         }
       />
@@ -217,6 +219,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </div>
 
+      {dlg === "delete" && <DeleteDialog id={r.id} code={r.code} onClose={() => setDlg(null)} />}
       {dlg === "accept" && <AcceptDialog r={r} busy={busy} onClose={() => setDlg(null)} onOk={(tid) => act("accept", { technicianId: tid })} />}
       {dlg === "edit" && <EditDialog r={r} onClose={() => setDlg(null)} onDone={reload} />}
       {dlg === "material" && <MaterialDialog url={`/api/repairs/${id}/materials`} onClose={() => setDlg(null)} onDone={reload} />}
@@ -302,6 +305,63 @@ function EditDialog({ r, onClose, onDone }: { r: R; onClose: () => void; onDone:
         </Field>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={v.machineStopped} onChange={(e) => set("machineStopped", e.target.checked)} /> Máy phải dừng</label>
       </div>
+    </Dialog>
+  );
+}
+
+type DeletePreview = {
+  code: string; status: string; asset: { code: string; name: string };
+  counts: { record: number; statusHistory: number; costs: number; costAmount: number; materials: number; inventoryTxns: number; attachments: number; notifications: number; assetStatusHistory: number; auditLogsKept: number };
+  materials: { code: string; name: string; unit: string; quantity: number }[];
+};
+
+// Xóa hẳn phiếu – chỉ Admin (máy chủ cũng kiểm tra). Phải gõ đúng mã phiếu; phần mềm tự sao lưu trước khi xóa.
+function DeleteDialog({ id, code, onClose }: { id: number; code: string; onClose: () => void }) {
+  const router = useRouter();
+  const [p, setP] = useState<DeletePreview | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<DeletePreview>(`/api/repairs/${id}/delete`).then(setP, (e: Error) => setErr(e.message));
+  }, [id]);
+  const ok = typed.trim().toUpperCase() === code.toUpperCase();
+  async function run() {
+    setBusy(true);
+    try {
+      const r = await api<{ backupFile: string }>(`/api/repairs/${id}/delete`, { method: "POST", json: { confirm: typed.trim() } });
+      toast.success(`Đã xóa phiếu ${code} (đã sao lưu trước: ${r.backupFile})`);
+      router.replace("/sua-chua");
+    } catch (e) {
+      toast.error((e as Error).message);
+      setBusy(false);
+    }
+  }
+  const c = p?.counts;
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Xóa hẳn phiếu ${code}`}
+      footer={<><Button variant="secondary" onClick={onClose}>Đóng</Button><Button variant="danger" disabled={!ok || !p} loading={busy} onClick={run}><Trash2 className="h-4 w-4" /> Xóa hẳn phiếu</Button></>}
+    >
+      {err ? <p className="text-sm text-red-600">{err}</p> : !p || !c ? <Spinner /> : (
+        <div className="space-y-3 text-sm">
+          <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">Chỉ dùng cho phiếu nhập nhầm / phiếu thử. Xóa xong không khôi phục được trên phần mềm (chỉ phục hồi từ bản sao lưu). Phần mềm tự sao lưu trước khi xóa và ghi vào nhật ký hệ thống.</p>
+          <p>Máy {p.asset.code} – {p.asset.name} · trạng thái phiếu: {labelOf(REPAIR_STATUS, p.status)}</p>
+          <ul className="list-disc space-y-0.5 pl-5 text-slate-700">
+            <li>Kết quả sửa: {c.record} · lịch sử phiếu: {c.statusHistory} dòng</li>
+            <li>Chi phí: {c.costs} dòng ({money(c.costAmount)}) – bỏ khỏi báo cáo chi phí và KPI</li>
+            <li>Vật tư đã xuất: {c.materials} dòng{c.materials ? " – trả lại kho" : ""}{p.materials.length ? `: ${p.materials.map((m) => `${m.name} ${num(m.quantity)} ${m.unit}`).join(", ")}` : ""}</li>
+            <li>Ảnh/file: {c.attachments} · thông báo: {c.notifications} · lịch sử tình trạng máy: {c.assetStatusHistory}</li>
+            <li>Phiếu nhập/xuất kho liên quan: {c.inventoryTxns} – vẫn giữ trong lịch sử kho</li>
+            <li>Nhật ký hệ thống cũ của phiếu ({c.auditLogsKept} dòng) giữ nguyên</li>
+          </ul>
+          <Field label={`Gõ mã phiếu ${code} để xác nhận`}>
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={code} autoComplete="off" />
+          </Field>
+        </div>
+      )}
     </Dialog>
   );
 }
