@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   title: "559 ASSET & MAINTENANCE",
   description: "Quản lý tài sản và bảo trì thiết bị – Xưởng giặt 559",
   manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "559 A&M", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

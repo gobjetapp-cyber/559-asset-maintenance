@@ -51,3 +51,4 @@ MAT_KHAU_BAN_DAU.txt
 
 # Nhật ký chạy phần mềm trên máy xưởng
 /logs/
+/.push-keys.json

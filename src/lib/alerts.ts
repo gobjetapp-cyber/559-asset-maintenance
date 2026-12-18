@@ -4,6 +4,7 @@ import { addDays, dayOnly, nextMeterDue } from "./schedule";
 import { getSettings } from "./settings";
 import type { PermissionCode } from "./permissions";
 import { mailForNotification } from "./mail";
+import { sendPush } from "./push";
 
 /** Danh sách người dùng đang hoạt động có quyền nào đó */
 export async function usersWithPerm(...perms: PermissionCode[]) {
@@ -16,14 +17,23 @@ export async function usersWithPerm(...perms: PermissionCode[]) {
 
 /** Gửi thông báo trong ứng dụng (bỏ qua trùng theo dedupeKey) */
 export async function notify(userIds: number[], n: { type: string; title: string; message?: string; link?: string; dedupeKey?: string }) {
-  const ids = Array.from(new Set(userIds));
+  let ids = Array.from(new Set(userIds));
   if (!ids.length) return;
+  // Cảnh báo lặp lại (cùng dedupeKey) chỉ báo một lần cho mỗi người
+  if (n.dedupeKey) {
+    const had = await prisma.notification.findMany({ where: { userId: { in: ids }, dedupeKey: n.dedupeKey }, select: { userId: true } });
+    const seen = new Set(had.map((h) => h.userId));
+    ids = ids.filter((id) => !seen.has(id));
+    if (!ids.length) return;
+  }
   await prisma.notification.createMany({
     data: ids.map((userId) => ({ userId, ...n })),
     skipDuplicates: true,
   });
   // Thông báo quan trọng (phiếu sửa chữa, kế hoạch) gửi thêm mail ngay; chạy nền, lỗi mail không làm hỏng thao tác
   void mailForNotification(ids, n);
+  // Đẩy ra màn hình điện thoại / máy tính đã bật nhận thông báo
+  void sendPush(ids, { title: n.title, body: n.message, link: n.link, tag: n.dedupeKey });
 }
 
 let lastRun = 0;

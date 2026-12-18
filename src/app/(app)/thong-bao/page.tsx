@@ -7,6 +7,7 @@ import { api, useFetch } from "@/lib/client";
 import { useAuth } from "@/components/auth-provider";
 import { Button, Card, Empty, PageHeader, Pagination, Spinner, cn } from "@/components/ui";
 import { dateTime } from "@/lib/format";
+import { PushCard } from "@/components/push-setup";
 
 type N = { id: number; type: string; title: string; message: string | null; link: string | null; isRead: boolean; createdAt: string };
 
@@ -41,6 +42,7 @@ export default function NotificationsPage() {
           </>
         }
       />
+      <PushCard />
       <Card>
         {loading && !data ? <Spinner /> : !data?.items.length ? <Empty text="Không có thông báo" /> : (
           <>

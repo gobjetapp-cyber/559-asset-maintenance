@@ -85,6 +85,7 @@ model User {
   costs               MaintenanceCost[]
   attachments         Attachment[]
   notifications       Notification[]
+  pushSubscriptions   PushSubscription[]
   auditLogs           AuditLog[]
 
   @@index([roleId])
@@ -796,6 +797,21 @@ model Notification {
   @@unique([userId, dedupeKey])
   @@index([userId, isRead, createdAt])
   @@map("notifications")
+}
+
+/// Thiết bị (điện thoại, máy tính) đã bật nhận thông báo đẩy
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  endpoint  String   @unique
+  p256dh    String   @db.VarChar(200)
+  auth      String   @db.VarChar(100)
+  userAgent String?  @map("user_agent") @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model AuditLog {

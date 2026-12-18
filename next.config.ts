@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // Bản gọn chỉ dùng khi đóng gói Docker (NEXT_STANDALONE=1). Máy xưởng Windows chạy "next start" bình thường.
   output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
-  serverExternalPackages: ["pdfmake", "exceljs", "nodemailer"],
+  serverExternalPackages: ["pdfmake", "exceljs", "nodemailer", "web-push"],
   turbopack: {
     rules: {
       "*.css": {
@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       {
         source: "/(.*)",
         headers: [

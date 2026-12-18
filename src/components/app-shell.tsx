@@ -11,6 +11,7 @@ import { api, useFetch } from "@/lib/client";
 import { AuthProvider, type Me } from "./auth-provider";
 import { cn, Spinner } from "./ui";
 import { NotificationWatcher } from "./notification-watcher";
+import { PushBanner } from "./push-setup";
 import type { PermissionCode } from "@/lib/permissions";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; perm: PermissionCode[]; group?: string };
@@ -145,7 +146,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1400px] flex-1 p-3 pb-24 sm:p-5 lg:pb-6 print:max-w-none print:p-0">{children}</main>
+          <main className="mx-auto w-full max-w-[1400px] flex-1 p-3 pb-24 sm:p-5 lg:pb-6 print:max-w-none print:p-0">
+            {pathname !== "/thong-bao" && <PushBanner />}
+            {children}
+          </main>
         </div>
         {/* Thanh dưới cho điện thoại */}
         <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-200 bg-white lg:hidden" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, 1fr)` }}>
