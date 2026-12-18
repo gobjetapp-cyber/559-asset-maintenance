@@ -82,6 +82,7 @@ Lưu ý: hai máy phải cùng một bản phần mềm. Nếu báo lệch phiê
 | `NHAP-DANH-MUC.bat` | Kéo thả file Excel kiểm kê TSCĐ – CCDC vào để nhập (tự sao lưu trước). |
 | `XOA-DU-LIEU-MAU.bat` | Xóa máy mẫu, phiếu mẫu, vật tư mẫu và tài khoản mẫu, giữ dữ liệu thật (tự sao lưu trước). |
 | `XOA-PHIEU-SUA-CHUA.bat` | **Chỉ Admin.** Xóa hẳn phiếu sửa chữa nhập nhầm / phiếu thử, ví dụ `XOA-PHIEU-SUA-CHUA.bat SC-2612-0001`. Liệt kê trước, hỏi lại, tự sao lưu rồi mới xóa; vật tư đã xuất được trả lại kho. Trong phần mềm, Admin cũng có nút **Xóa phiếu** ở trang chi tiết phiếu (phải gõ đúng mã phiếu). |
+| `CAI-MAIL.bat` | Cài Gmail để phần mềm gửi mail thông báo (phiếu sửa chữa gửi ngay, mail tổng hợp lịch bảo trì mỗi sáng 7 giờ). Cần mật khẩu ứng dụng 16 ký tự của Google. Người nhận phải có email trong Người dùng – phân quyền; bật/tắt và đổi giờ trong Cài đặt. |
 
 ## 8. Khi có sự cố
 

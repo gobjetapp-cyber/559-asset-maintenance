@@ -11,6 +11,8 @@ export const SETTING_DEFAULTS = {
   backup_dir: "",
   backup_keep_days: 30,
   backup_hour: 2,
+  mail_enabled: "1", // "1" = gửi mail thông báo, "0" = tắt
+  mail_digest_hour: 7, // giờ gửi mail tổng hợp mỗi sáng
 };
 export type Settings = typeof SETTING_DEFAULTS;
 

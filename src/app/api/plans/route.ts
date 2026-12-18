@@ -65,7 +65,7 @@ export const POST = api(["plan.create"], async ({ req, user }) => {
     return p;
   });
   if (!approve)
-    await notify(await usersWithPerm("plan.approve"), {
+    await notify((await usersWithPerm("plan.approve")).filter((id) => id !== user.id), {
       type: "PLAN_APPROVAL", title: `Kế hoạch chờ duyệt: ${plan.code}`, message: `${asset.code} – ${plan.title}`, link: `/ke-hoach/${plan.id}`, dedupeKey: `plan-approve-${plan.id}`,
     });
   return { id: plan.id };

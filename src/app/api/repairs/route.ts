@@ -62,7 +62,8 @@ export const POST = api(["repair.create"], async ({ req, user }) => {
     await audit(user, "REPAIR_CREATE", "RepairRequest", created.id, `Báo hỏng ${asset.code}: ${d.description}`, null, d, tx);
     return created;
   });
-  await notify(await usersWithPerm("repair.accept", "repair.approve"), {
+  // Không báo lại cho chính người vừa báo hỏng
+  await notify((await usersWithPerm("repair.accept", "repair.approve")).filter((id) => id !== user.id), {
     type: "REPAIR_NEW",
     title: `${d.severity === "CRITICAL" || d.severity === "HIGH" ? "⚠ " : ""}Báo hỏng ${asset.code}: ${r.code}`,
     message: d.description.slice(0, 200),

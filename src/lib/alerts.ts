@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { addDays, dayOnly, nextMeterDue } from "./schedule";
 import { getSettings } from "./settings";
 import type { PermissionCode } from "./permissions";
+import { mailForNotification } from "./mail";
 
 /** Danh sách người dùng đang hoạt động có quyền nào đó */
 export async function usersWithPerm(...perms: PermissionCode[]) {
@@ -21,6 +22,8 @@ export async function notify(userIds: number[], n: { type: string; title: string
     data: ids.map((userId) => ({ userId, ...n })),
     skipDuplicates: true,
   });
+  // Thông báo quan trọng (phiếu sửa chữa, kế hoạch) gửi thêm mail ngay; chạy nền, lỗi mail không làm hỏng thao tác
+  void mailForNotification(ids, n);
 }
 
 let lastRun = 0;

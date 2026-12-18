@@ -1,15 +1,15 @@
 "use client";
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, CloudUpload, Download, HardDrive, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CloudUpload, Download, HardDrive, Mail, RotateCcw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 import { api, download, useFetch } from "@/lib/client";
 import { useAuth } from "@/components/auth-provider";
-import { Button, Card, CardHeader, Dialog, Empty, ErrorBox, Field, Input, PageHeader, Spinner, Table, Tabs, Td, Th } from "@/components/ui";
+import { Button, Card, CardHeader, Dialog, Empty, ErrorBox, Field, Input, PageHeader, Select, Spinner, Table, Tabs, Td, Th } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 
 type Settings = {
   company_name: string; hours_per_day: number; cycles_per_day: number; remind_days: number; labor_rate: number; public_base_url: string;
-  backup_dir: string; backup_keep_days: number; backup_hour: number;
+  backup_dir: string; backup_keep_days: number; backup_hour: number; mail_enabled: string; mail_digest_hour: number;
 };
 
 export default function SettingsPage() {
@@ -35,7 +35,8 @@ const MB = (n: number) => `${(n / 1024 / 1024).toLocaleString("vi-VN", { maximum
 
 function General() {
   const { can } = useAuth();
-  const { data, error, loading, reload } = useFetch<{ settings: Settings }>("/api/settings");
+  const { data, error, loading, reload } = useFetch<{ settings: Settings; mailSender: string | null }>("/api/settings");
+  const [mailBusy, setMailBusy] = useState<null | "test" | "digest">(null);
   const [v, setV] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   if (error) return <ErrorBox message={error} onRetry={reload} />;
@@ -52,6 +53,17 @@ function General() {
       toast.error((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+  const mailTest = async (digest: boolean) => {
+    setMailBusy(digest ? "digest" : "test");
+    try {
+      const r = await api<{ to?: string; sent?: number; people?: number }>(`/api/settings/test-mail${digest ? "?digest=1" : ""}`, { method: "POST" });
+      toast.success(digest ? `Đã gửi ${r.sent}/${r.people} mail tổng hợp` : `Đã gửi mail thử tới ${r.to}. Anh mở hộp thư kiểm tra (xem cả mục Spam).`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setMailBusy(null);
     }
   };
   return (
@@ -75,6 +87,28 @@ function General() {
           <Field label="Giờ sao lưu mỗi đêm (0–23)" hint="Nếu máy tắt đúng giờ này, lần bật máy sau sẽ tự sao lưu bù"><Input type="number" min={0} max={23} value={s.backup_hour} onChange={set("backup_hour")} /></Field>
           <Field label="Giữ bản sao lưu trong (ngày)" hint="Bản cũ hơn sẽ tự xoá, luôn giữ ít nhất 3 bản"><Input type="number" min={1} value={s.backup_keep_days} onChange={set("backup_keep_days")} /></Field>
         </div>
+      </Card>
+      <Card className="p-4">
+        <h3 className="mb-1 font-semibold text-navy-900">Thông báo qua mail</h3>
+        <p className="mb-3 text-sm text-slate-600">
+          Phiếu sửa chữa mới, chờ nghiệm thu, chờ vật tư, kế hoạch chờ duyệt: gửi mail ngay. Mỗi sáng gửi 1 mail tổng hợp việc bảo trì sắp đến hạn / quá hạn, phiếu chưa xong, vật tư sắp hết cho đúng người.
+          Người nhận phải có email trong mục Người dùng – phân quyền.
+        </p>
+        <div className={`mb-3 rounded-lg border p-3 text-sm ${data.mailSender ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+          {data.mailSender ? <>Tài khoản gửi mail: <b>{data.mailSender}</b></> : <>Chưa cài tài khoản gửi mail. Trên máy xưởng chạy <b>may-xuong\CAI-MAIL.bat</b> để cài (cần mật khẩu ứng dụng của Gmail).</>}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Gửi mail thông báo">
+            <Select value={String(s.mail_enabled)} onChange={set("mail_enabled")}><option value="1">Bật</option><option value="0">Tắt</option></Select>
+          </Field>
+          <Field label="Giờ gửi mail tổng hợp mỗi sáng (0–23)" hint="Máy tắt đúng giờ này thì lần bật máy sau sẽ gửi bù"><Input type="number" min={0} max={23} value={s.mail_digest_hour} onChange={set("mail_digest_hour")} /></Field>
+        </div>
+        {data.mailSender && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="secondary" loading={mailBusy === "test"} onClick={() => mailTest(false)}><Mail className="h-4 w-4" /> Gửi mail thử cho tôi</Button>
+            <Button variant="secondary" loading={mailBusy === "digest"} onClick={() => mailTest(true)}><Send className="h-4 w-4" /> Gửi mail tổng hợp ngay</Button>
+          </div>
+        )}
       </Card>
       {can("setting.manage") && <div className="flex justify-end"><Button onClick={save} loading={busy}><Save className="h-4 w-4" /> Lưu cài đặt</Button></div>}
     </div>

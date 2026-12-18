@@ -19,7 +19,7 @@ const DB_SUB = "csdl";
 const FILES_SUB = "tep-dinh-kem";
 const MIN_KEEP = 3; // luôn giữ ít nhất 3 bản mới nhất dù đã quá hạn
 // Các cài đặt riêng của từng máy: giữ nguyên khi phục hồi dữ liệu từ máy khác
-const LOCAL_KEYS = ["backup_dir", "backup_keep_days", "backup_hour", "backup_last_at", "backup_last_file", "backup_last_error", "backup_last_size"];
+const LOCAL_KEYS = ["backup_dir", "backup_keep_days", "backup_hour", "mail_last_digest_at", "backup_last_at", "backup_last_file", "backup_last_error", "backup_last_size"];
 const NAME_RE = /^559-\d{8}-\d{6}(-\d+)?\.json\.gz$/;
 const SKIP_TABLES = new Set(["_prisma_migrations"]);
 

@@ -10,6 +10,7 @@ import {
 import { api, useFetch } from "@/lib/client";
 import { AuthProvider, type Me } from "./auth-provider";
 import { cn, Spinner } from "./ui";
+import { NotificationWatcher } from "./notification-watcher";
 import type { PermissionCode } from "@/lib/permissions";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; perm: PermissionCode[]; group?: string };
@@ -33,7 +34,8 @@ export const NAV: NavItem[] = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data, error, reload } = useFetch<{ user: Me; unread: number }>("/api/auth/me");
+  const { data, error, reload, setData } = useFetch<{ user: Me; unread: number }>("/api/auth/me");
+  const setUnread = useCallback((n: number) => setData((d) => (d && d.unread !== n ? { ...d, unread: n } : d)), [setData]);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -113,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <AuthProvider value={{ me: data.user, unread: data.unread, can, refresh: reload }}>
+      <NotificationWatcher onUnread={setUnread} />
       <div className="flex min-h-screen">
         <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">{sidebar}</aside>
         {open && (

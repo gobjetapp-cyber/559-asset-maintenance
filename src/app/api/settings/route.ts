@@ -7,8 +7,9 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getSettings, SETTING_DEFAULTS } from "@/lib/settings";
 import { optText, reqNumber } from "@/lib/validators";
+import { mailSender } from "@/lib/mail";
 
-export const GET = api(["setting.manage", "backup.manage"], async () => ({ settings: await getSettings(), defaults: SETTING_DEFAULTS }));
+export const GET = api(["setting.manage", "backup.manage"], async () => ({ settings: await getSettings(), defaults: SETTING_DEFAULTS, mailSender: mailSender() }));
 
 const schema = z.object({
   company_name: optText(200),
@@ -20,6 +21,8 @@ const schema = z.object({
   backup_dir: optText(500),
   backup_keep_days: reqNumber("số ngày giữ bản sao lưu", { min: 1, int: true }),
   backup_hour: reqNumber("giờ sao lưu", { min: 0, int: true }).refine((v) => v <= 23, "Giờ sao lưu từ 0 đến 23"),
+  mail_enabled: z.enum(["0", "1"]),
+  mail_digest_hour: reqNumber("giờ gửi mail buổi sáng", { min: 0, int: true }).refine((v) => v <= 23, "Giờ gửi mail từ 0 đến 23"),
 });
 
 export const PATCH = api(["setting.manage"], async ({ req, user }) => {
